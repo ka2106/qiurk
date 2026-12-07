@@ -1,61 +1,79 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { EMPTY_RELATED, errorMessage, fetchContracts, fetchMeta, loadRelatedData } from '../data/source';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  EMPTY_RELATED,
+  errorMessage,
+  fetchContracts,
+  fetchMeta,
+  fetchSummary,
+  loadRelatedData,
+} from '../data/source';
 import { buildIndices } from '../data/indices';
-import type { DogovorRow, QiurkMeta, RelatedData } from '../types/qiurk';
+import type { DogovorRow, QiurkMeta, QiurkSummary, RelatedData } from '../types/qiurk';
 import { QiurkDataContext, type LoadState, type QiurkDataValue } from './qiurkDataContext';
 
 export function QiurkDataProvider({ children }: { children: ReactNode }) {
   const [contracts, setContracts] = useState<DogovorRow[]>([]);
   const [related, setRelated] = useState<RelatedData>(EMPTY_RELATED);
   const [meta, setMeta] = useState<QiurkMeta | null>(null);
+  const [summary, setSummary] = useState<QiurkSummary | null>(null);
   const [contractsState, setContractsState] = useState<LoadState>('loading');
-  const [relatedState, setRelatedState] = useState<LoadState>('loading');
+  const [summaryState, setSummaryState] = useState<LoadState>('loading');
+  const [relatedState, setRelatedState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const [relatedError, setRelatedError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+
+  const relatedStateRef = useRef<LoadState>('idle');
+  const relatedAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
 
+    relatedAbortRef.current?.abort();
+    relatedAbortRef.current = null;
+    relatedStateRef.current = 'idle';
+
     async function load() {
       setContractsState('loading');
-      setRelatedState('loading');
+      setSummaryState('loading');
+      setRelatedState('idle');
+      setRelated(EMPTY_RELATED);
+      setContracts([]);
+      setSummary(null);
       setError(null);
+      setSummaryError(null);
       setRelatedError(null);
 
-      try {
-        const [contractsData, metaData] = await Promise.all([
-          fetchContracts(controller.signal),
-          fetchMeta(controller.signal).catch(() => null),
-        ]);
-        if (!active) return;
+      const [contractsResult, metaResult, summaryResult] = await Promise.allSettled([
+        fetchContracts(controller.signal),
+        fetchMeta(controller.signal),
+        fetchSummary(controller.signal),
+      ]);
+      if (!active || controller.signal.aborted) return;
 
-        setContracts(contractsData);
-        setMeta(metaData);
+      if (contractsResult.status === 'fulfilled') {
+        setContracts(contractsResult.value);
         setContractsState('ready');
-      } catch (loadError) {
-        if (!active || controller.signal.aborted) return;
-        setError(errorMessage(loadError));
+      } else {
+        const message = errorMessage(contractsResult.reason);
+        setError(message);
         setContractsState('error');
-        return;
+        // Без реестра связанные данные не нужны; не оставляем вечный loading.
+        setRelatedError(message);
+        setRelatedState('error');
+        relatedStateRef.current = 'error';
       }
 
-      try {
-        const result = await loadRelatedData(controller.signal);
-        if (!active) return;
+      setMeta(metaResult.status === 'fulfilled' ? metaResult.value : null);
 
-        setRelated(result.data);
-        if (result.errors.length > 0) {
-          setRelatedError(result.errors.join(' · '));
-          setRelatedState('error');
-        } else {
-          setRelatedState('ready');
-        }
-      } catch (loadError) {
-        if (!active || controller.signal.aborted) return;
-        setRelatedError(errorMessage(loadError));
-        setRelatedState('error');
+      if (summaryResult.status === 'fulfilled') {
+        setSummary(summaryResult.value);
+        setSummaryState('ready');
+      } else {
+        setSummaryError(errorMessage(summaryResult.reason));
+        setSummaryState('error');
       }
     }
 
@@ -64,8 +82,39 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       controller.abort();
+      relatedAbortRef.current?.abort();
     };
   }, [reloadToken]);
+
+  const ensureRelated = useCallback(async () => {
+    if (relatedStateRef.current === 'ready' || relatedStateRef.current === 'loading') return;
+
+    const controller = new AbortController();
+    relatedAbortRef.current = controller;
+    relatedStateRef.current = 'loading';
+    setRelatedState('loading');
+    setRelatedError(null);
+
+    try {
+      const result = await loadRelatedData(controller.signal);
+      if (controller.signal.aborted) return;
+
+      setRelated(result.data);
+      if (result.errors.length > 0) {
+        setRelatedError(result.errors.join(' · '));
+        relatedStateRef.current = 'error';
+        setRelatedState('error');
+      } else {
+        relatedStateRef.current = 'ready';
+        setRelatedState('ready');
+      }
+    } catch (loadError) {
+      if (controller.signal.aborted) return;
+      setRelatedError(errorMessage(loadError));
+      relatedStateRef.current = 'error';
+      setRelatedState('error');
+    }
+  }, []);
 
   const indices = useMemo(() => buildIndices(contracts, related), [contracts, related]);
   const reload = useCallback(() => setReloadToken((value) => value + 1), []);
@@ -76,13 +125,31 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       related,
       indices,
       meta,
+      summary,
       contractsState,
+      summaryState,
       relatedState,
       error,
+      summaryError,
       relatedError,
       reload,
+      ensureRelated,
     }),
-    [contracts, related, indices, meta, contractsState, relatedState, error, relatedError, reload],
+    [
+      contracts,
+      related,
+      indices,
+      meta,
+      summary,
+      contractsState,
+      summaryState,
+      relatedState,
+      error,
+      summaryError,
+      relatedError,
+      reload,
+      ensureRelated,
+    ],
   );
 
   return <QiurkDataContext.Provider value={value}>{children}</QiurkDataContext.Provider>;

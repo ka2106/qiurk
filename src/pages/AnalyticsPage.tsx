@@ -5,14 +5,16 @@ import { Ks2Donut } from '../components/analytics/Ks2Donut';
 import { PaymentsChart } from '../components/analytics/PaymentsChart';
 import { TopObjectsChart } from '../components/analytics/TopObjectsChart';
 import { PageHeader } from '../components/layout/PageHeader';
+import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { StatCard } from '../components/ui/StatCard';
 import {
-  computeKpi,
-  contractedIds,
-  monthlyPayments,
-  summarizeKs2Statuses,
+  computeKpiFromSummary,
+  EMPTY_KPI,
+  EMPTY_KS2_SUMMARY,
+  monthlyPaymentsFromSummary,
+  summarizeKs2StatusesFromSummary,
   topCategories,
 } from '../data/selectors';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -22,24 +24,34 @@ import { formatMoneyCompact, formatNumber } from '../lib/format';
 export function AnalyticsPage() {
   usePageTitle('Аналитика');
 
-  const { contracts, related, contractsState, relatedState, relatedError, reload } = useQiurkData();
+  const {
+    contracts,
+    summary: dataSummary,
+    contractsState,
+    summaryState,
+    summaryError,
+    error,
+    reload,
+  } = useQiurkData();
 
-  const activeIds = useMemo(() => contractedIds(contracts), [contracts]);
-  const kpi = useMemo(() => computeKpi(contracts, related), [contracts, related]);
+  const kpi = useMemo(
+    () => (dataSummary ? computeKpiFromSummary(contracts, dataSummary) : EMPTY_KPI),
+    [contracts, dataSummary],
+  );
   const monthly = useMemo(
-    () => monthlyPayments(activeIds, related.oplaty),
-    [activeIds, related.oplaty],
+    () => (dataSummary ? monthlyPaymentsFromSummary(dataSummary) : []),
+    [dataSummary],
   );
   const ks2 = useMemo(
-    () => summarizeKs2Statuses(activeIds, related.ks2),
-    [activeIds, related.ks2],
+    () => (dataSummary ? summarizeKs2StatusesFromSummary(dataSummary) : EMPTY_KS2_SUMMARY),
+    [dataSummary],
   );
   const objects = useMemo(() => topCategories(contracts, 'object', 10), [contracts]);
   const contractors = useMemo(() => topCategories(contracts, 'contractor', 8), [contracts]);
 
   const averageContract =
     kpi.contractedUnique > 0 ? kpi.contractedCost / kpi.contractedUnique : 0;
-  const loading = relatedState === 'loading';
+  const loading = summaryState === 'loading';
 
   if (contractsState === 'loading') {
     return (
@@ -65,6 +77,40 @@ export function AnalyticsPage() {
     );
   }
 
+  if (contractsState === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="Аналитика" title="Аналитика" />
+        <ErrorNotice
+          title="Аналитика недоступна"
+          description={error ?? undefined}
+          action={
+            <Button size="sm" onClick={reload}>
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (summaryState === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="Аналитика" title="Аналитика" />
+        <ErrorNotice
+          title="Не удалось загрузить агрегаты"
+          description={summaryError ?? undefined}
+          action={
+            <Button size="sm" onClick={reload}>
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -72,22 +118,6 @@ export function AnalyticsPage() {
         title="Аналитика"
         description="Сводная картина по законтрактованным договорам: динамика оплат, структура КС2 и концентрация по объектам и подрядчикам."
       />
-
-      {relatedError ? (
-        <ErrorNotice
-          title="Часть аналитики недоступна"
-          description={relatedError}
-          action={
-            <button
-              type="button"
-              onClick={reload}
-              className="text-xs font-medium underline underline-offset-2"
-            >
-              Повторить
-            </button>
-          }
-        />
-      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

@@ -166,6 +166,25 @@ describe('summarizeKs2Statuses', () => {
     expect(byStatus.get('Ожидаем КС')?.countShare).toBeCloseTo(33.33, 1);
     expect(byStatus.get('Ожидаем КС')?.sumShare).toBeCloseTo(50, 5);
   });
+
+  it('объединяет статусы, отличающиеся регистром и пробелами', () => {
+    const base = related.ks2[0];
+    const rows = [
+      { ...base, status: 'Оплачено', sumKs: 10 },
+      { ...base, status: ' оплачено ', sumKs: 20 },
+      { ...base, status: 'ОПЛАТЧЕНО', sumKs: 30 },
+    ];
+
+    const summary = summarizeKs2Statuses(new Set([1]), rows);
+
+    expect(summary.entries).toHaveLength(2);
+    expect(summary.totalCount).toBe(3);
+    expect(summary.totalSum).toBe(60);
+
+    const paid = summary.entries.find((entry) => entry.status === 'Оплачено');
+    expect(paid?.count).toBe(2);
+    expect(paid?.sum).toBe(30);
+  });
 });
 
 describe('topCategories', () => {

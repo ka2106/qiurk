@@ -10,8 +10,9 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import {
-  computeKpi,
+  computeKpiFromSummary,
   countByStatus,
+  EMPTY_KPI,
   filterContracts,
   uniqueValues,
 } from '../data/selectors';
@@ -56,7 +57,7 @@ function ContractsSkeleton() {
 export function ContractsPage() {
   usePageTitle('Договоры');
 
-  const { contracts, related, contractsState, relatedState, error, relatedError, reload } =
+  const { contracts, summary, contractsState, summaryState, summaryError, error, reload } =
     useQiurkData();
   const { filters, patch, reset, params, setParams } = useContractsFilters();
 
@@ -89,7 +90,10 @@ export function ContractsPage() {
     [contracts, searchTerm, object, contractor, status],
   );
 
-  const kpi = useMemo(() => computeKpi(filtered, related), [filtered, related]);
+  const kpi = useMemo(
+    () => (summary ? computeKpiFromSummary(filtered, summary) : EMPTY_KPI),
+    [filtered, summary],
+  );
 
   const statusBase = useMemo(
     () => filterContracts(contracts, { search: searchTerm, object, contractor, status: 'all' }),
@@ -105,15 +109,13 @@ export function ContractsPage() {
 
   const openContract = useCallback(
     (idA: number, idH: number) => {
-      setParams(
-        (previous) => {
-          const updated = new URLSearchParams(previous);
-          updated.set('contract', String(idA));
-          updated.set('row', String(idH));
-          return updated;
-        },
-        { replace: true },
-      );
+      // push, а не replace: кнопка «Назад» должна закрывать карточку.
+      setParams((previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.set('contract', String(idA));
+        updated.set('row', String(idH));
+        return updated;
+      });
     },
     [setParams],
   );
@@ -166,19 +168,19 @@ export function ContractsPage() {
         }
       />
 
-      {relatedError ? (
+      {summaryState === 'error' ? (
         <ErrorNotice
-          title="Связанные данные загружены не полностью"
-          description={relatedError}
+          title="KPI недоступны"
+          description={summaryError ?? undefined}
           action={
             <Button size="sm" onClick={reload}>
               Повторить
             </Button>
           }
         />
-      ) : null}
-
-      <KpiGrid kpi={kpi} loading={relatedState === 'loading'} />
+      ) : (
+        <KpiGrid kpi={kpi} loading={summaryState === 'loading'} />
+      )}
 
       <Card className="overflow-hidden">
         <FiltersBar

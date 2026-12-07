@@ -4,6 +4,7 @@ import type {
   Ks2Row,
   OplataRow,
   QiurkMeta,
+  QiurkSummary,
   RelatedData,
   UpdRow,
 } from '../types/qiurk';
@@ -195,6 +196,32 @@ export function normalizeMeta(payload: unknown): QiurkMeta | null {
     counts,
     issues: Array.isArray(raw.issues) ? raw.issues : [],
   };
+}
+
+export function normalizeSummary(payload: unknown): QiurkSummary {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('summary.json: ожидался объект');
+  }
+
+  const raw = payload as RawRow;
+  if (raw.version !== 1) {
+    throw new Error('summary.json: неподдерживаемая версия — запустите npm run build:summary');
+  }
+  if (!raw.contracts || typeof raw.contracts !== 'object') {
+    throw new Error('summary.json: отсутствует объект contracts');
+  }
+  if (!Array.isArray(raw.ks2Statuses)) {
+    throw new Error('summary.json: отсутствует массив ks2Statuses');
+  }
+  if (!raw.monthly || typeof raw.monthly !== 'object') {
+    throw new Error('summary.json: отсутствует объект monthly');
+  }
+
+  return raw as unknown as QiurkSummary;
+}
+
+export async function fetchSummary(signal?: AbortSignal): Promise<QiurkSummary> {
+  return normalizeSummary(await fetchJson('summary.json', signal));
 }
 
 export async function fetchContracts(signal?: AbortSignal): Promise<DogovorRow[]> {

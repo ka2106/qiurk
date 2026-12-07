@@ -1,19 +1,23 @@
 import { createContext } from 'react';
 import type { QiurkIndices } from '../data/indices';
-import type { DogovorRow, QiurkMeta, RelatedData } from '../types/qiurk';
+import type { DogovorRow, QiurkMeta, QiurkSummary, RelatedData } from '../types/qiurk';
 
-export type LoadState = 'loading' | 'ready' | 'error';
+export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface QiurkDataValue {
   contracts: DogovorRow[];
   related: RelatedData;
   indices: QiurkIndices;
   meta: QiurkMeta | null;
+  summary: QiurkSummary | null;
   contractsState: LoadState;
+  summaryState: LoadState;
   relatedState: LoadState;
   error: string | null;
+  summaryError: string | null;
   relatedError: string | null;
   reload: () => void;
+  ensureRelated: () => Promise<void>;
 }
 
 export const QiurkDataContext = createContext<QiurkDataValue | null>(null);

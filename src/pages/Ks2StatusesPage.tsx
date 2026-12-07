@@ -7,7 +7,12 @@ import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/C
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { Meter } from '../components/ui/Meter';
 import { StatCard } from '../components/ui/StatCard';
-import { computeKpi, contractedIds, summarizeKs2Statuses } from '../data/selectors';
+import {
+  computeKpiFromSummary,
+  EMPTY_KPI,
+  EMPTY_KS2_SUMMARY,
+  summarizeKs2StatusesFromSummary,
+} from '../data/selectors';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { cn } from '../lib/cn';
@@ -30,16 +35,26 @@ const tdClass = 'border-b border-line/60 px-4 py-2.5 align-middle';
 export function Ks2StatusesPage() {
   usePageTitle('Статусы КС2');
 
-  const { contracts, related, contractsState, relatedState, relatedError, reload } = useQiurkData();
+  const {
+    contracts,
+    summary: dataSummary,
+    contractsState,
+    summaryState,
+    summaryError,
+    error,
+    reload,
+  } = useQiurkData();
 
-  const activeIds = useMemo(() => contractedIds(contracts), [contracts]);
   const summary = useMemo(
-    () => summarizeKs2Statuses(activeIds, related.ks2),
-    [activeIds, related.ks2],
+    () => (dataSummary ? summarizeKs2StatusesFromSummary(dataSummary) : EMPTY_KS2_SUMMARY),
+    [dataSummary],
   );
-  const kpi = useMemo(() => computeKpi(contracts, related), [contracts, related]);
+  const kpi = useMemo(
+    () => (dataSummary ? computeKpiFromSummary(contracts, dataSummary) : EMPTY_KPI),
+    [contracts, dataSummary],
+  );
 
-  const loading = relatedState === 'loading';
+  const loading = summaryState === 'loading';
 
   if (contractsState === 'loading') {
     return (
@@ -64,6 +79,40 @@ export function Ks2StatusesPage() {
     );
   }
 
+  if (contractsState === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="КС2" title="Статусы КС2" />
+        <ErrorNotice
+          title="Данные КС2 недоступны"
+          description={error ?? undefined}
+          action={
+            <Button size="sm" onClick={reload}>
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (summaryState === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="КС2" title="Статусы КС2" />
+        <ErrorNotice
+          title="Не удалось загрузить агрегаты КС2"
+          description={summaryError ?? undefined}
+          action={
+            <Button size="sm" onClick={reload}>
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -77,18 +126,6 @@ export function Ks2StatusesPage() {
           </Badge>
         }
       />
-
-      {relatedError ? (
-        <ErrorNotice
-          title="Не удалось загрузить акты КС2"
-          description={relatedError}
-          action={
-            <Button size="sm" onClick={reload}>
-              Повторить
-            </Button>
-          }
-        />
-      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <StatCard

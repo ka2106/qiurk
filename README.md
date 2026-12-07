@@ -46,8 +46,11 @@ npm run dev
 | `npm run lint` | ESLint |
 | `npm test` | Юнит-тесты (Vitest) |
 | `npm run test:watch` | Тесты в watch-режиме |
+| `npm run validate:data` | Проверка целостности JSON-выгрузки |
+| `npm run report:data` | Подробный CSV-отчёт в `reports/data-issues.csv` |
+| `npm run build:summary` | Генерация `public/data/summary.json` с агрегатами |
 
-Перед коммитом достаточно `npm test && npm run lint && npm run build`.
+Перед коммитом: `npm run validate:data && npm test && npm run lint && npm run build`.
 
 ## Данные
 
@@ -71,6 +74,10 @@ npm run dev
 Нормализация выполняется на клиенте в [`src/data/source.ts`](./src/data/source.ts): пустые строки и нечисловые суммы приводятся к `null`, строки без `idA` отбрасываются.
 
 **Обновление данных.** Замените файлы в `public/data` и запустите `npm test`: тест [`tests/dataset.test.ts`](./tests/dataset.test.ts) сверяет фактические количества строк с `meta.counts`. Если данные поменялись штатно — обновите и `meta.json`.
+
+**Проверка целостности.** `npm run validate:data` (скрипт [`scripts/validate-data.mjs`](./scripts/validate-data.mjs)) проверяет количества, `idA`, числа и даты, а также предупреждает о `paid > cost`, дублях активных `idA` и ссылках на отсутствующие договоры. Ошибки валят проверку, предупреждения выводятся сводкой по типам. `npm run report:data` дополнительно пишет все замечания в `reports/data-issues.csv` для разбора в Excel.
+
+**Быстрый первый экран.** При `dev`/`test`/`build` скрипт [`scripts/build-summary.mjs`](./scripts/build-summary.mjs) собирает `public/data/summary.json` — компактные агрегаты по `idA` (~0,4 МБ). KPI и аналитика считаются по ним, а полные `ks2/upd/go/oplaty` догружаются только при открытии карточки договора. `summary.json` генерируется и не коммитится.
 
 ## Архитектура
 
@@ -120,6 +127,21 @@ tests/             юнит-тесты селекторов и контроль 
 1. В настройках репозитория: **Settings → Pages → Source = GitHub Actions**.
 2. При необходимости поправьте имя ветки в `deploy.yml`.
 3. `VITE_BASE` вычисляется автоматически: `/<имя-репозитория>/` для project pages, `/` для `username.github.io`.
+
+### Доступ и безопасность
+
+Данные внутренние, поэтому сайт должен быть закрыт **Cloudflare Access**:
+
+1. Добавьте custom domain в **Settings → Pages → Custom domain**.
+2. Задайте repository variable `VITE_BASE=/` (**Settings → Secrets and variables → Actions → Variables**), иначе ассеты останутся под `/qiurk/`.
+3. В Cloudflare создайте DNS-запись на GitHub Pages; сначала **DNS only**, чтобы GitHub выпустил сертификат, затем включите прокси.
+4. Создайте Access application на этот домен и policy (email-домен или IdP).
+5. Проверьте, что `ka2106.github.io/qiurk` редиректит на защищённый домен.
+6. Заголовки безопасности (`CSP`, `HSTS`, `X-Frame-Options`, `Referrer-Policy`) задайте в Cloudflare.
+
+Важно: Access защищает сайт, но **не** публичный git-репозиторий — файлы `public/data/*.json` доступны через `raw.githubusercontent.com`. Репозиторий нужно сделать private или вынести данные в приватное хранилище. `noindex` и `public/robots.txt` — только дополнительная мера, а не авторизация.
+
+Пошаговая инструкция по домену, DNS, Access, private repo и разбору данных — [`docs/access-setup.md`](./docs/access-setup.md).
 
 Для ручной сборки под подпапку:
 

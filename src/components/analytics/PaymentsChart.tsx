@@ -31,7 +31,11 @@ export function PaymentsChart({ data }: { data: MonthlyPoint[] }) {
 
   return (
     <div>
-      <div className="h-[340px] w-full">
+      <div
+        className="h-[340px] w-full"
+        role="img"
+        aria-label={`Оплаты по месяцам: всего ${formatMoney(total)}, пик ${peak.label} — ${formatMoney(peak.amount)}`}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <defs>

@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { cn } from '../../lib/cn';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 import { statusLabel, statusTone } from '../../lib/status';
 import type { DogovorRow } from '../../types/qiurk';
 import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
-import { Skeleton } from '../ui/Feedback';
+import { ErrorNotice, Skeleton } from '../ui/Feedback';
 
 const tableClass = 'w-full min-w-[520px] border-separate border-spacing-0 text-[12px]';
 const thClass =
@@ -105,7 +106,7 @@ export interface ContractDrawerProps {
 }
 
 export function ContractDrawer({ idA, idH, onClose }: ContractDrawerProps) {
-  const { indices, relatedState } = useQiurkData();
+  const { indices, relatedState, relatedError, ensureRelated } = useQiurkData();
 
   const contractRows = idA !== null ? (indices.dogovory.get(idA) ?? []) : [];
   const current = contractRows.find((row) => row.idH === idH) ?? contractRows[0];
@@ -115,12 +116,16 @@ export function ContractDrawer({ idA, idH, onClose }: ContractDrawerProps) {
   const goRows = idA !== null ? (indices.go.get(idA) ?? []) : [];
   const oplatyRows = idA !== null ? (indices.oplaty.get(idA) ?? []) : [];
 
-  const loading = relatedState === 'loading';
+  const loading = relatedState === 'loading' || relatedState === 'idle';
   const ks2Sum = sumOf(ks2Rows, (row) => row.sumKs);
   const updSum = sumOf(updRows, (row) => row.sumUpd);
   const oplatySum = sumOf(oplatyRows, (row) => row.amount);
 
   const open = idA !== null && Boolean(current);
+
+  useEffect(() => {
+    if (open) void ensureRelated();
+  }, [open, ensureRelated]);
 
   return (
     <Drawer
@@ -133,6 +138,18 @@ export function ContractDrawer({ idA, idH, onClose }: ContractDrawerProps) {
     >
       {current ? (
         <div className="space-y-6">
+          {relatedState === 'error' ? (
+            <ErrorNotice
+              title="Связанные данные недоступны"
+              description={relatedError ?? undefined}
+              action={
+                <Button size="sm" onClick={() => void ensureRelated()}>
+                  Повторить
+                </Button>
+              }
+            />
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={statusTone(current.statusA)}>{statusLabel(current.statusA)}</Badge>
             {current.statusWork ? <Badge>{current.statusWork}</Badge> : null}

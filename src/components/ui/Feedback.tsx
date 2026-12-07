@@ -1,13 +1,9 @@
 import type { ReactNode } from 'react';
-import { Inbox, Loader2, TriangleAlert } from 'lucide-react';
+import { Inbox, TriangleAlert } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn('animate-pulse rounded-lg bg-surface-2', className)} />;
-}
-
-export function Spinner({ className }: { className?: string }) {
-  return <Loader2 aria-hidden className={cn('animate-spin', className)} size={16} />;
 }
 
 export interface EmptyStateProps {

@@ -4,12 +4,22 @@
   "version": "0.1.0",
   "description": "QIURK — реестр договоров, актов КС2, УПД, ГО и оплат",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "vite",
+    "predev": "npm run build:summary",
     "build": "tsc -b && vite build",
+    "prebuild": "npm run build:summary",
+    "build:summary": "node scripts/build-summary.mjs",
     "lint": "eslint .",
     "test": "vitest run",
+    "pretest": "npm run build:summary",
     "test:watch": "vitest",
+    "pretest:watch": "npm run build:summary",
+    "validate:data": "node scripts/validate-data.mjs",
+    "report:data": "node scripts/validate-data.mjs --report",
     "preview": "vite preview"
   },
   "dependencies": {

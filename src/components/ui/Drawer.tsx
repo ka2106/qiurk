@@ -21,8 +21,12 @@ export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
+    const root = document.getElementById('root');
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
+    // Фон вне портала диалога делаем инертным, чтобы Tab/скринридер не уходили в приложение.
+    root?.setAttribute('inert', '');
+    root?.setAttribute('aria-hidden', 'true');
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -55,6 +59,8 @@ export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
+      root?.removeAttribute('inert');
+      root?.removeAttribute('aria-hidden');
       previouslyFocused?.focus();
     };
   }, [open, onClose]);

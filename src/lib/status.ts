@@ -11,8 +11,20 @@ export const STATUS_GROUPS: ReadonlyArray<{ value: Exclude<StatusGroup, 'all'>; 
 
 export const EMPTY_STATUS_LABEL = 'Без статуса';
 
+/** Канонические статусы КС2, которые участвуют в KPI. */
+export const KS2_STATUS = {
+  paid: 'Оплачено',
+  awaitingKs: 'Ожидаем КС',
+  termination: 'Расторжение',
+} as const;
+
 export function normalizeStatus(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
+}
+
+/** Ключ для группировки статусов без учёта регистра и лишних пробелов. */
+export function statusKey(value: string | null | undefined): string {
+  return normalizeStatus(value) || normalizeStatus(EMPTY_STATUS_LABEL);
 }
 
 export function statusGroupOf(value: string | null | undefined): Exclude<StatusGroup, 'all'> {

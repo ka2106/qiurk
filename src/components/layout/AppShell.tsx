@@ -22,37 +22,43 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 }
 
 function DataStamp() {
-  const { meta, relatedState } = useQiurkData();
+  const { meta, summaryState } = useQiurkData();
 
   if (!meta?.today) return null;
 
   const dotClass =
-    relatedState === 'loading'
+    summaryState === 'loading'
       ? 'bg-warning animate-pulse'
-      : relatedState === 'error'
+      : summaryState === 'error'
         ? 'bg-danger'
         : 'bg-success';
 
   return (
     <span className="hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] text-muted sm:inline-flex">
       <span aria-hidden className={cn('size-1.5 rounded-full', dotClass)} />
-      {relatedState === 'loading' ? 'Загрузка связей…' : `Данные на ${formatDate(meta.today)}`}
+      {summaryState === 'loading' ? 'Загрузка агрегатов…' : `Данные на ${formatDate(meta.today)}`}
     </span>
   );
 }
 
 function FooterSummary() {
-  const { contracts, related, contractsState } = useQiurkData();
+  const { summary, contractsState, summaryState } = useQiurkData();
 
-  if (contractsState === 'loading') {
+  if (contractsState === 'error' || summaryState === 'error') {
+    return <span>Данные недоступны</span>;
+  }
+
+  if (contractsState === 'loading' || !summary) {
     return <span>Загрузка данных реестра…</span>;
   }
 
+  const counts = summary.counts;
+
   return (
     <span>
-      Договоры: {formatNumber(contracts.length)} · КС2: {formatNumber(related.ks2.length)} · УПД:{' '}
-      {formatNumber(related.upd.length)} · ГО: {formatNumber(related.go.length)} · Оплаты:{' '}
-      {formatNumber(related.oplaty.length)}
+      Договоры: {formatNumber(counts['dogovory.json'])} · КС2:{' '}
+      {formatNumber(counts['ks2.json'])} · УПД: {formatNumber(counts['upd.json'])} · ГО:{' '}
+      {formatNumber(counts['go.json'])} · Оплаты: {formatNumber(counts['oplaty.json'])}
     </span>
   );
 }
@@ -62,6 +68,12 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-card"
+      >
+        Перейти к содержимому
+      </a>
       <div
         aria-hidden
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(70%_100%_at_50%_0%,var(--c-canvas-glow),transparent_70%)] opacity-60"
@@ -111,7 +123,10 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main
+        id="main"
+        className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+      >
         <Suspense
           fallback={
             <div className="flex flex-col gap-4">

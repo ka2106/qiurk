@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStatusGroup, statusGroupOf, statusTone } from '../src/lib/status';
+import { parseStatusGroup, statusGroupOf, statusKey, statusTone } from '../src/lib/status';
 
 describe('statusGroupOf', () => {
   it.each([
@@ -25,6 +25,15 @@ describe('statusTone', () => {
     ['', 'neutral'],
   ] as const)('%s → %s', (input, expected) => {
     expect(statusTone(input)).toBe(expected);
+  });
+});
+
+describe('statusKey', () => {
+  it('нормализует регистр, пробелы и пустые значения', () => {
+    expect(statusKey(' Оплачено ')).toBe('оплачено');
+    expect(statusKey('ОЖИДАЕМ КС')).toBe('ожидаем кс');
+    expect(statusKey('')).toBe('без статуса');
+    expect(statusKey(null)).toBe('без статуса');
   });
 });
 

@@ -52,15 +52,6 @@ export function formatDate(value: string | null | undefined): string {
   return date.toLocaleDateString('ru-RU');
 }
 
-export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '—';
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-
-  return date.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
-}
-
 export function formatMonth(monthKey: string): string {
   const [year, month] = monthKey.split('-');
   const index = Number(month) - 1;

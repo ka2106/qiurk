@@ -225,7 +225,13 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
                       key={header.id}
                       scope="col"
                       aria-sort={
-                        sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'
+                        !canSort
+                          ? undefined
+                          : sorted === 'asc'
+                            ? 'ascending'
+                            : sorted === 'desc'
+                              ? 'descending'
+                              : 'none'
                       }
                       className={cn(
                         'sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2.5 backdrop-blur',
@@ -278,6 +284,7 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
                       }
                     }}
                     aria-label={`Договор ${row.original.contract || row.original.idA}`}
+                    aria-haspopup="dialog"
                     className={cn(
                       'group cursor-pointer transition-colors hover:bg-accent-soft/45',
                       selected && 'bg-accent-soft/60',

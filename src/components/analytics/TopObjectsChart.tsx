@@ -18,9 +18,18 @@ export function TopObjectsChart({ data }: { data: CategoryPoint[] }) {
   }
 
   const height = Math.max(240, data.length * 38);
+  const description = data
+    .slice(0, 3)
+    .map((item) => `${item.name} — ${formatMoney(item.value)}`)
+    .join('; ');
 
   return (
-    <div style={{ height }} className="w-full">
+    <div
+      style={{ height }}
+      className="w-full"
+      role="img"
+      aria-label={`Топ объектов по сумме договоров. ${description}`}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 20, bottom: 4, left: 8 }}>
           <CartesianGrid stroke="var(--c-line)" horizontal={false} />

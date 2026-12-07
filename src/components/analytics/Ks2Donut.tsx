@@ -20,7 +20,13 @@ export function Ks2Donut({ summary }: { summary: Ks2StatusSummary }) {
 
   return (
     <div>
-      <div className="relative h-[220px]">
+      <div
+        className="relative h-[220px]"
+        role="img"
+        aria-label={`КС2 по статусам: ${summary.entries
+          .map((entry) => `${statusLabel(entry.status)} — ${entry.count} на ${formatMoney(entry.sum)}`)
+          .join('; ')}`}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie

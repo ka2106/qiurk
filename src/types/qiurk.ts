@@ -73,6 +73,36 @@ export interface QiurkMeta {
   issues: unknown[];
 }
 
+/**
+ * Компактные агрегаты по одному `idA` для KPI без загрузки всех связанных строк.
+ * Формат массивов фиксирован, чтобы summary.json оставался небольшим:
+ * k = [всего, сумма, оплачено, сумма оплаченных, в работе, сумма в работе, ожидаем, расторжение]
+ * u = [количество УПД, сумма УПД]
+ * g = количество ГО
+ * o = [количество оплат, сумма оплат]
+ */
+export interface ContractAggregate {
+  k: [number, number, number, number, number, number, number, number];
+  u: [number, number];
+  g: number;
+  o: [number, number];
+}
+
+export interface Ks2StatusAggregate {
+  status: string;
+  count: number;
+  sum: number;
+}
+
+export interface QiurkSummary {
+  version: 1;
+  sourceExportedAt: string;
+  counts: Record<string, number>;
+  contracts: Record<string, ContractAggregate>;
+  ks2Statuses: Ks2StatusAggregate[];
+  monthly: Record<string, [number, number]>;
+}
+
 export interface RelatedData {
   ks2: Ks2Row[];
   upd: UpdRow[];
