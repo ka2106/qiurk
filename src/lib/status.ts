@@ -1,0 +1,56 @@
+export type StatusGroup = 'all' | 'active' | 're-signed' | 'terminated' | 'other';
+
+export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
+
+export const STATUS_GROUPS: ReadonlyArray<{ value: Exclude<StatusGroup, 'all'>; label: string }> = [
+  { value: 'active', label: 'Законтрактован' },
+  { value: 're-signed', label: 'Переподписан' },
+  { value: 'terminated', label: 'Расторгнут' },
+  { value: 'other', label: 'Прочее' },
+];
+
+export const EMPTY_STATUS_LABEL = 'Без статуса';
+
+export function normalizeStatus(value: string | null | undefined): string {
+  return (value ?? '').trim().toLowerCase();
+}
+
+export function statusGroupOf(value: string | null | undefined): Exclude<StatusGroup, 'all'> {
+  const status = normalizeStatus(value);
+
+  if (status === 'законтрактован') return 'active';
+  if (status === 'переподписан') return 're-signed';
+  if (status.includes('расторг') || status.includes('расторж') || status.includes('отмен'))
+    return 'terminated';
+  return 'other';
+}
+
+export function statusTone(value: string | null | undefined): Tone {
+  const status = normalizeStatus(value);
+
+  if (!status) return 'neutral';
+  if (status === '-') return 'neutral';
+  if (status.includes('расторг') || status.includes('расторж') || status.includes('отмен'))
+    return 'danger';
+  if (status.includes('приостановлен')) return 'warning';
+  if (status === 'законтрактован') return 'success';
+  if (status === 'переподписан') return 'info';
+  if (status.includes('оплачен')) return 'success';
+  if (status.includes('ожидаем')) return 'warning';
+
+  return 'accent';
+}
+
+export function statusLabel(value: string | null | undefined): string {
+  const status = (value ?? '').trim();
+
+  return status || EMPTY_STATUS_LABEL;
+}
+
+export function parseStatusGroup(value: string | null): StatusGroup {
+  if (value === 'active' || value === 're-signed' || value === 'terminated' || value === 'other') {
+    return value;
+  }
+
+  return 'all';
+}

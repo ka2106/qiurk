@@ -1,0 +1,182 @@
+import { useMemo } from 'react';
+import { Building2, Layers, Users, Wallet } from 'lucide-react';
+import { ContractorsList } from '../components/analytics/ContractorsList';
+import { Ks2Donut } from '../components/analytics/Ks2Donut';
+import { PaymentsChart } from '../components/analytics/PaymentsChart';
+import { TopObjectsChart } from '../components/analytics/TopObjectsChart';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
+import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { StatCard } from '../components/ui/StatCard';
+import {
+  computeKpi,
+  contractedIds,
+  monthlyPayments,
+  summarizeKs2Statuses,
+  topCategories,
+} from '../data/selectors';
+import { usePageTitle } from '../hooks/usePageTitle';
+import { useQiurkData } from '../hooks/useQiurkData';
+import { formatMoneyCompact, formatNumber } from '../lib/format';
+
+export function AnalyticsPage() {
+  usePageTitle('Аналитика');
+
+  const { contracts, related, contractsState, relatedState, relatedError, reload } = useQiurkData();
+
+  const activeIds = useMemo(() => contractedIds(contracts), [contracts]);
+  const kpi = useMemo(() => computeKpi(contracts, related), [contracts, related]);
+  const monthly = useMemo(
+    () => monthlyPayments(activeIds, related.oplaty),
+    [activeIds, related.oplaty],
+  );
+  const ks2 = useMemo(
+    () => summarizeKs2Statuses(activeIds, related.ks2),
+    [activeIds, related.ks2],
+  );
+  const objects = useMemo(() => topCategories(contracts, 'object', 10), [contracts]);
+  const contractors = useMemo(() => topCategories(contracts, 'contractor', 8), [contracts]);
+
+  const averageContract =
+    kpi.contractedUnique > 0 ? kpi.contractedCost / kpi.contractedUnique : 0;
+  const loading = relatedState === 'loading';
+
+  if (contractsState === 'loading') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="Аналитика" title="Аналитика" description="Загружаем данные." />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="rounded-card border border-line bg-surface p-5 shadow-card">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="mt-4 h-7 w-32" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <Card className="p-5 lg:col-span-3">
+            <Skeleton className="h-[280px] w-full" />
+          </Card>
+          <Card className="p-5">
+            <Skeleton className="h-[280px] w-full" />
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Сводка"
+        title="Аналитика"
+        description="Сводная картина по законтрактованным договорам: динамика оплат, структура КС2 и концентрация по объектам и подрядчикам."
+      />
+
+      {relatedError ? (
+        <ErrorNotice
+          title="Часть аналитики недоступна"
+          description={relatedError}
+          action={
+            <button
+              type="button"
+              onClick={reload}
+              className="text-xs font-medium underline underline-offset-2"
+            >
+              Повторить
+            </button>
+          }
+        />
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Средний договор"
+          value={formatMoneyCompact(averageContract)}
+          hint={`${formatNumber(kpi.contractedUnique)} уникальных id A`}
+          icon={Wallet}
+          tone="accent"
+        />
+        <StatCard
+          label="Объектов"
+          value={formatNumber(kpi.objectCount)}
+          hint="в законтрактованных строках"
+          icon={Building2}
+          tone="success"
+        />
+        <StatCard
+          label="Подрядчиков"
+          value={formatNumber(kpi.contractorCount)}
+          hint="уникальных контрагентов"
+          icon={Users}
+          tone="info"
+        />
+        <StatCard
+          label="Видов работ"
+          value={formatNumber(kpi.workKinds)}
+          hint="уникальных формулировок"
+          icon={Layers}
+          tone="warning"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <div>
+              <CardTitle>Оплаты по месяцам</CardTitle>
+              <CardDescription>
+                Сумма платежей по законтрактованным договорам, включая промежутки без оплат
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <div className="px-2 pb-4 sm:px-4">
+            {loading ? <Skeleton className="h-[280px] w-full" /> : <PaymentsChart data={monthly} />}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div>
+              <CardTitle>КС2 по статусам</CardTitle>
+              <CardDescription>Количество и сумма актов</CardDescription>
+            </div>
+          </CardHeader>
+          <div className="px-4 pb-4">
+            {loading ? <Skeleton className="h-[380px] w-full" /> : <Ks2Donut summary={ks2} />}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <div>
+              <CardTitle>Топ-10 объектов</CardTitle>
+              <CardDescription>По сумме договоров со статусом «законтрактован»</CardDescription>
+            </div>
+          </CardHeader>
+          <div className="px-2 pb-4 sm:px-4">
+            {loading ? (
+              <Skeleton className="h-[300px] w-full" />
+            ) : objects.length === 0 ? (
+              <EmptyState title="Нет данных по объектам" />
+            ) : (
+              <TopObjectsChart data={objects} />
+            )}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div>
+              <CardTitle>Топ-8 подрядчиков</CardTitle>
+              <CardDescription>По сумме договоров</CardDescription>
+            </div>
+          </CardHeader>
+          <div className="px-4 pb-4">
+            {loading ? <Skeleton className="h-[300px] w-full" /> : <ContractorsList data={contractors} />}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
