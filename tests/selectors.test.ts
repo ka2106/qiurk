@@ -46,12 +46,6 @@ const related: RelatedData = {
     { idA: 2, idH: 1, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, updNum: '1', dateUpd: '2024-01-01', sumUpd: 25 },
     { idA: 9, idH: 2, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, updNum: '2', dateUpd: '2024-01-01', sumUpd: 999 },
   ],
-  go: [
-    { idA: 1, idH: 1, report: '', reportA: '', statusWork: '', dateReport: '' },
-    { idA: 2, idH: 2, report: '', reportA: '', statusWork: '', dateReport: '' },
-    { idA: 2, idH: 3, report: '', reportA: '', statusWork: '', dateReport: '' },
-    { idA: 9, idH: 4, report: '', reportA: '', statusWork: '', dateReport: '' },
-  ],
   oplaty: [
     { idA: 1, idH: 1, date: '2024-01-15', amount: 10, purpose: 'Аванс', status: 'Оплачено', contractor: '', object: '' },
     { idA: 1, idH: 2, date: '2024-03-01', amount: 5, purpose: 'Аванс', status: 'Оплачено', contractor: '', object: '' },
@@ -136,9 +130,6 @@ describe('computeKpi', () => {
     expect(kpi.ks2Awaiting).toBe(1);
     expect(kpi.updCount).toBe(1);
     expect(kpi.updSum).toBe(25);
-    expect(kpi.goCount).toBe(3);
-    expect(kpi.goUniqueContracts).toBe(2);
-    expect(kpi.goShare).toBe(100);
     expect(kpi.closureShare).toBeCloseTo(41.67, 1);
     expect(kpi.remainder).toBe(175);
   });

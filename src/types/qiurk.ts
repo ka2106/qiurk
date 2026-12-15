@@ -45,15 +45,6 @@ export interface UpdRow {
   sumUpd: number | null;
 }
 
-export interface GoRow {
-  idA: number;
-  idH: number | null;
-  report: string;
-  reportA: string;
-  statusWork: string;
-  dateReport: string;
-}
-
 export interface OplataRow {
   idA: number | null;
   idH: number | null;
@@ -78,13 +69,11 @@ export interface QiurkMeta {
  * Формат массивов фиксирован, чтобы summary.json оставался небольшим:
  * k = [всего, сумма, оплачено, сумма оплаченных, в работе, сумма в работе, ожидаем, расторжение]
  * u = [количество УПД, сумма УПД]
- * g = количество ГО
  * o = [количество оплат, сумма оплат]
  */
 export interface ContractAggregate {
   k: [number, number, number, number, number, number, number, number];
   u: [number, number];
-  g: number;
   o: [number, number];
 }
 
@@ -106,7 +95,6 @@ export interface QiurkSummary {
 export interface RelatedData {
   ks2: Ks2Row[];
   upd: UpdRow[];
-  go: GoRow[];
   oplaty: OplataRow[];
 }
 

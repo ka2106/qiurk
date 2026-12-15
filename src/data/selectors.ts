@@ -108,9 +108,6 @@ export interface KpiSummary {
   contractedCost: number;
   contractedPaid: number;
   paidShare: number;
-  goCount: number;
-  goUniqueContracts: number;
-  goShare: number;
   ks2Count: number;
   ks2Sum: number;
   ks2PaidCount: number;
@@ -140,9 +137,6 @@ export const EMPTY_KPI: KpiSummary = {
   contractedCost: 0,
   contractedPaid: 0,
   paidShare: 0,
-  goCount: 0,
-  goUniqueContracts: 0,
-  goShare: 0,
   ks2Count: 0,
   ks2Sum: 0,
   ks2PaidCount: 0,
@@ -195,9 +189,6 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
     }
   }
 
-  let goCount = 0;
-  const goIds = new Set<number>();
-
   let ks2Count = 0;
   let ks2Sum = 0;
   let ks2PaidCount = 0;
@@ -208,12 +199,6 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
   let ks2Cancelled = 0;
   let updCount = 0;
   let updSum = 0;
-
-  for (const row of related.go) {
-    if (!activeIds.has(row.idA)) continue;
-    goCount++;
-    goIds.add(row.idA);
-  }
 
   for (const row of related.ks2) {
     if (!activeIds.has(row.idA)) continue;
@@ -257,9 +242,6 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
     contractedCost,
     contractedPaid,
     paidShare: contractedCost > 0 ? (contractedPaid / contractedCost) * 100 : 0,
-    goCount,
-    goUniqueContracts: goIds.size,
-    goShare: activeIds.size > 0 ? (goIds.size / activeIds.size) * 100 : 0,
     ks2Count,
     ks2Sum,
     ks2PaidCount,
@@ -313,9 +295,6 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
     }
   }
 
-  let goCount = 0;
-  const goIds = new Set<number>();
-
   let ks2Count = 0;
   let ks2Sum = 0;
   let ks2PaidCount = 0;
@@ -343,11 +322,6 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
     ks2Awaiting += kAwaiting;
     ks2Cancelled += kCancelled;
 
-    if (aggregate.g > 0) {
-      goCount += aggregate.g;
-      goIds.add(idA);
-    }
-
     updCount += aggregate.u[0];
     updSum += aggregate.u[1];
   }
@@ -367,9 +341,6 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
     contractedCost,
     contractedPaid,
     paidShare: contractedCost > 0 ? (contractedPaid / contractedCost) * 100 : 0,
-    goCount,
-    goUniqueContracts: goIds.size,
-    goShare: activeIds.size > 0 ? (goIds.size / activeIds.size) * 100 : 0,
     ks2Count,
     ks2Sum,
     ks2PaidCount,

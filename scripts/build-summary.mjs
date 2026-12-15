@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const DATA_DIR = resolve(process.cwd(), 'public/data');
 const OUTPUT = resolve(DATA_DIR, 'summary.json');
-const FILES = ['dogovory.json', 'ks2.json', 'upd.json', 'go.json', 'oplaty.json'];
+const FILES = ['dogovory.json', 'ks2.json', 'upd.json', 'oplaty.json'];
 
 const KS2_PAID = 'оплачено';
 const KS2_AWAITING = 'ожидаем кс';
@@ -38,7 +38,6 @@ function emptyAggregate() {
   return {
     k: [0, 0, 0, 0, 0, 0, 0, 0],
     u: [0, 0],
-    g: 0,
     o: [0, 0],
   };
 }
@@ -47,7 +46,6 @@ const meta = readJson('meta.json');
 const contracts = readRows('dogovory.json');
 const ks2 = readRows('ks2.json');
 const upd = readRows('upd.json');
-const go = readRows('go.json');
 const oplaty = readRows('oplaty.json');
 
 const activeIds = new Set(
@@ -98,12 +96,6 @@ for (const row of upd) {
   const aggregate = aggregateFor(idA);
   aggregate.u[0]++;
   aggregate.u[1] += asNumber(row.sumUpd) ?? 0;
-}
-
-for (const row of go) {
-  const idA = asNumber(row.idA);
-  if (idA === null || !activeIds.has(idA)) continue;
-  aggregateFor(idA).g++;
 }
 
 for (const row of oplaty) {
@@ -163,7 +155,6 @@ const summary = {
     'dogovory.json': contracts.length,
     'ks2.json': ks2.length,
     'upd.json': upd.length,
-    'go.json': go.length,
     'oplaty.json': oplaty.length,
   },
   contracts: contractsOut,

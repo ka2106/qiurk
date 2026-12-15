@@ -4,7 +4,6 @@ import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import {
   normalizeContracts,
-  normalizeGo,
   normalizeKs2,
   normalizeMeta,
   normalizeOplaty,
@@ -20,14 +19,12 @@ describe('подготовленный набор данных', () => {
   const contracts = normalizeContracts(readJson('dogovory.json'));
   const ks2 = normalizeKs2(readJson('ks2.json'));
   const upd = normalizeUpd(readJson('upd.json'));
-  const go = normalizeGo(readJson('go.json'));
   const oplaty = normalizeOplaty(readJson('oplaty.json'));
 
   it('совпадает по количеству строк с meta.json', () => {
     expect(contracts.length).toBe(meta?.counts['dogovory.json']);
     expect(ks2.length).toBe(meta?.counts['ks2.json']);
     expect(upd.length).toBe(meta?.counts['upd.json']);
-    expect(go.length).toBe(meta?.counts['go.json']);
     expect(oplaty.length).toBe(meta?.counts['oplaty.json']);
   });
 
@@ -36,7 +33,6 @@ describe('подготовленный набор данных', () => {
     expect(contracts.every((row) => row.cost === null || Number.isFinite(row.cost))).toBe(true);
     expect(ks2.every((row) => Number.isFinite(row.idA))).toBe(true);
     expect(upd.every((row) => Number.isFinite(row.idA))).toBe(true);
-    expect(go.every((row) => Number.isFinite(row.idA))).toBe(true);
     expect(oplaty.every((row) => row.amount === null || Number.isFinite(row.amount))).toBe(true);
   });
 

@@ -14,7 +14,6 @@ import {
 } from '../src/data/selectors';
 import {
   normalizeContracts,
-  normalizeGo,
   normalizeKs2,
   normalizeOplaty,
   normalizeUpd,
@@ -35,7 +34,6 @@ const contracts = normalizeContracts(readJson('dogovory.json'));
 const related: RelatedData = {
   ks2: normalizeKs2(readJson('ks2.json')),
   upd: normalizeUpd(readJson('upd.json')),
-  go: normalizeGo(readJson('go.json')),
   oplaty: normalizeOplaty(readJson('oplaty.json')),
 };
 
@@ -44,7 +42,6 @@ describe('summary.json', () => {
     expect(summary.counts['dogovory.json']).toBe(contracts.length);
     expect(summary.counts['ks2.json']).toBe(related.ks2.length);
     expect(summary.counts['upd.json']).toBe(related.upd.length);
-    expect(summary.counts['go.json']).toBe(related.go.length);
     expect(summary.counts['oplaty.json']).toBe(related.oplaty.length);
   });
 
@@ -63,9 +60,6 @@ describe('summary.json', () => {
       'contractedCost',
       'contractedPaid',
       'paidShare',
-      'goCount',
-      'goUniqueContracts',
-      'goShare',
       'ks2Count',
       'ks2Sum',
       'ks2PaidCount',
@@ -123,12 +117,10 @@ describe('summary.json', () => {
 
     const ks2Rows = related.ks2.filter((row) => row.idA === idA);
     const updRows = related.upd.filter((row) => row.idA === idA);
-    const goRows = related.go.filter((row) => row.idA === idA);
     const oplatyRows = related.oplaty.filter((row) => row.idA === idA);
 
     expect(aggregate.k[0]).toBe(ks2Rows.length);
     expect(aggregate.u[0]).toBe(updRows.length);
-    expect(aggregate.g).toBe(goRows.length);
     expect(aggregate.o[0]).toBe(oplatyRows.length);
   });
 });

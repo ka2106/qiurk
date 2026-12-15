@@ -113,7 +113,6 @@ export function ContractDrawer({ idA, idH, onClose }: ContractDrawerProps) {
 
   const ks2Rows = idA !== null ? (indices.ks2.get(idA) ?? []) : [];
   const updRows = idA !== null ? (indices.upd.get(idA) ?? []) : [];
-  const goRows = idA !== null ? (indices.go.get(idA) ?? []) : [];
   const oplatyRows = idA !== null ? (indices.oplaty.get(idA) ?? []) : [];
 
   const loading = relatedState === 'loading' || relatedState === 'idle';
@@ -248,34 +247,6 @@ export function ContractDrawer({ idA, idH, onClose }: ContractDrawerProps) {
                     <td className={cn(tdClass, 'whitespace-nowrap')}>{formatDate(row.dateUpd)}</td>
                     <td className={cn(tdClass, 'text-right tabular-nums')}>
                       {formatMoney(row.sumUpd)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Section>
-
-          <Section
-            title="ГО"
-            count={goRows.length}
-            loading={loading}
-            empty={goRows.length === 0}
-          >
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th className={thClass}>Отчёт</th>
-                  <th className={thClass}>Статус</th>
-                  <th className={thClass}>Дата</th>
-                </tr>
-              </thead>
-              <tbody>
-                {goRows.map((row, index) => (
-                  <tr key={`${row.idH ?? row.idA}-${index}`}>
-                    <td className={tdClass}>{row.report || row.reportA || '—'}</td>
-                    <td className={tdClass}>{row.statusWork || '—'}</td>
-                    <td className={cn(tdClass, 'whitespace-nowrap')}>
-                      {formatDate(row.dateReport)}
                     </td>
                   </tr>
                 ))}

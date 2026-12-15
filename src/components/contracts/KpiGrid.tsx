@@ -1,7 +1,6 @@
 import {
   Banknote,
   CircleDollarSign,
-  FileCheck2,
   FileText,
   PieChart,
   Wallet,
@@ -62,14 +61,6 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           hint={`${formatNumber(kpi.uniqueContracts)} уникальных id A · переподписано ${formatPercent(kpi.reSignedShare)}`}
           icon={FileText}
           tone="neutral"
-          loading={loading}
-        />
-        <StatCard
-          label="Покрытие ГО"
-          value={formatPercent(kpi.goShare)}
-          hint={`${formatNumber(kpi.goUniqueContracts)} из ${formatNumber(kpi.contractedUnique)} активных id A`}
-          icon={FileCheck2}
-          tone={kpi.goShare >= 100 ? 'success' : 'warning'}
           loading={loading}
         />
       </div>

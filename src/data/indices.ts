@@ -1,6 +1,5 @@
 import type {
   DogovorRow,
-  GoRow,
   Ks2Row,
   OplataRow,
   RelatedData,
@@ -11,7 +10,6 @@ export interface QiurkIndices {
   dogovory: Map<number, DogovorRow[]>;
   ks2: Map<number, Ks2Row[]>;
   upd: Map<number, UpdRow[]>;
-  go: Map<number, GoRow[]>;
   oplaty: Map<number, OplataRow[]>;
 }
 
@@ -35,7 +33,6 @@ export function buildIndices(contracts: DogovorRow[], related: RelatedData): Qiu
     dogovory: groupBy(contracts, (row) => row.idA),
     ks2: groupBy(related.ks2, (row) => row.idA),
     upd: groupBy(related.upd, (row) => row.idA),
-    go: groupBy(related.go, (row) => row.idA),
     oplaty: groupBy(related.oplaty, (row) => row.idA),
   };
 }

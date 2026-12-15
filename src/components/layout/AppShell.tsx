@@ -57,8 +57,8 @@ function FooterSummary() {
   return (
     <span>
       Договоры: {formatNumber(counts['dogovory.json'])} · КС2:{' '}
-      {formatNumber(counts['ks2.json'])} · УПД: {formatNumber(counts['upd.json'])} · ГО:{' '}
-      {formatNumber(counts['go.json'])} · Оплаты: {formatNumber(counts['oplaty.json'])}
+      {formatNumber(counts['ks2.json'])} · УПД: {formatNumber(counts['upd.json'])} · Оплаты:{' '}
+      {formatNumber(counts['oplaty.json'])}
     </span>
   );
 }

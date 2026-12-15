@@ -1,6 +1,5 @@
 import type {
   DogovorRow,
-  GoRow,
   Ks2Row,
   OplataRow,
   QiurkMeta,
@@ -136,26 +135,6 @@ export function normalizeUpd(payload: unknown): UpdRow[] {
   return rows;
 }
 
-export function normalizeGo(payload: unknown): GoRow[] {
-  const rows: GoRow[] = [];
-
-  for (const raw of rowsOf(payload, 'go.json')) {
-    const idA = asNumber(raw.idA);
-    if (idA === null) continue;
-
-    rows.push({
-      idA,
-      idH: asNumber(raw.idH),
-      report: asString(raw.report),
-      reportA: asString(raw.reportA),
-      statusWork: asString(raw.statusWork),
-      dateReport: asString(raw.dateReport),
-    });
-  }
-
-  return rows;
-}
-
 export function normalizeOplaty(payload: unknown): OplataRow[] {
   const rows: OplataRow[] = [];
 
@@ -237,13 +216,12 @@ export interface RelatedLoadResult {
   errors: string[];
 }
 
-export const EMPTY_RELATED: RelatedData = { ks2: [], upd: [], go: [], oplaty: [] };
+export const EMPTY_RELATED: RelatedData = { ks2: [], upd: [], oplaty: [] };
 
 export async function loadRelatedData(signal?: AbortSignal): Promise<RelatedLoadResult> {
-  const [ks2, upd, go, oplaty] = await Promise.allSettled([
+  const [ks2, upd, oplaty] = await Promise.allSettled([
     fetchJson('ks2.json', signal).then(normalizeKs2),
     fetchJson('upd.json', signal).then(normalizeUpd),
-    fetchJson('go.json', signal).then(normalizeGo),
     fetchJson('oplaty.json', signal).then(normalizeOplaty),
   ]);
 
@@ -255,9 +233,6 @@ export async function loadRelatedData(signal?: AbortSignal): Promise<RelatedLoad
 
   if (upd.status === 'fulfilled') data.upd = upd.value;
   else errors.push(errorMessage(upd.reason));
-
-  if (go.status === 'fulfilled') data.go = go.value;
-  else errors.push(errorMessage(go.reason));
 
   if (oplaty.status === 'fulfilled') data.oplaty = oplaty.value;
   else errors.push(errorMessage(oplaty.reason));

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const DATA_DIR = resolve(process.cwd(), 'public/data');
-const FILES = ['dogovory.json', 'ks2.json', 'upd.json', 'go.json', 'oplaty.json'];
+const FILES = ['dogovory.json', 'ks2.json', 'upd.json', 'oplaty.json'];
 const MAX_EXAMPLES = 5;
 
 const hardErrors = [];
@@ -121,11 +121,6 @@ validateRows('upd.json', data['upd.json'], (row, index) => {
   validateDate(row.dateUpd, 'upd.json', index, 'dateUpd');
 });
 
-validateRows('go.json', data['go.json'], (row, index) => {
-  validateId(row, 'go.json', index, { required: true });
-  validateDate(row.dateReport, 'go.json', index, 'dateReport');
-});
-
 validateRows('oplaty.json', data['oplaty.json'], (row, index) => {
   validateId(row, 'oplaty.json', index, { required: false });
   validateNumber(row.amount, 'oplaty.json', index, 'amount');
@@ -149,7 +144,7 @@ if (duplicateActive.length > 0) {
   );
 }
 
-for (const file of ['ks2.json', 'upd.json', 'go.json', 'oplaty.json']) {
+for (const file of ['ks2.json', 'upd.json', 'oplaty.json']) {
   const rows = Array.isArray(data[file]) ? data[file] : [];
   const orphans = rows.filter((row) => isFiniteNumber(row.idA) && !contractIds.has(row.idA));
   if (orphans.length > 0) {
