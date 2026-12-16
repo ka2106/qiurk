@@ -1,32 +1,15 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import {
-  CalendarDays,
-  Layers,
-  MapPin,
-  RotateCcw,
-  Search,
-  SlidersHorizontal,
-  Users,
-  Wallet,
-  X,
-} from 'lucide-react';
-import type { ContractFilters, StatusCounts } from '../../data/selectors';
+import { CalendarDays, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import type { ContractFilters } from '../../data/selectors';
+import type { TableSettings } from '../../hooks/useTableSettings';
 import { cn } from '../../lib/cn';
-import { formatDate, formatNumber } from '../../lib/format';
-import { STATUS_GROUPS, type StatusGroup } from '../../lib/status';
+import { formatDate } from '../../lib/format';
+import { STATUS_FILTER_LABELS } from '../../lib/status';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Controls';
 import { DatePicker } from '../ui/DatePicker';
-import { MultiSelect } from '../ui/MultiSelect';
-
-const STATUS_FILTER_LABELS: Record<StatusGroup, string> = {
-  all: 'Все',
-  active: 'Законтрактованные',
-  're-signed': 'Переподписан',
-  terminated: 'Расторгнутые',
-  other: 'Прочие',
-};
+import { TableSettingsControls } from './TableSettingsControls';
 
 const costFilterFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
@@ -53,7 +36,7 @@ function FilterField({
   className?: string;
 }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
       <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
         <Icon size={12} className="shrink-0 text-muted/75" />
         {label}
@@ -63,49 +46,11 @@ function FilterField({
   );
 }
 
-interface StatusChipProps {
-  label: string;
-  count: number;
-  active: boolean;
-  onClick: () => void;
-}
-
-function StatusChip({ label, count, active, onClick }: StatusChipProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all duration-150',
-        active
-          ? 'border-accent/60 bg-accent-soft text-accent shadow-[0_4px_14px_-6px_var(--c-accent)]'
-          : 'border-line bg-surface text-muted hover:-translate-y-px hover:border-line-strong hover:text-ink hover:shadow-sm',
-      )}
-    >
-      {label}
-      <span
-        className={cn(
-          'rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
-          active ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-muted',
-        )}
-      >
-        {formatNumber(count)}
-      </span>
-    </button>
-  );
-}
-
 export interface FiltersBarProps {
   filters: ContractFilters;
   searchValue: string;
   onSearchChange: (value: string) => void;
-  objectOptions: string[];
-  contractorOptions: string[];
-  workOptions: string[];
-  statusCounts: StatusCounts;
-  resultCount: number;
-  totalCount: number;
+  settings: TableSettings;
   onPatch: (patch: Partial<ContractFilters>) => void;
   onReset: () => void;
 }
@@ -114,15 +59,30 @@ export function FiltersBar({
   filters,
   searchValue,
   onSearchChange,
-  objectOptions,
-  contractorOptions,
-  workOptions,
-  statusCounts,
-  resultCount,
-  totalCount,
+  settings,
   onPatch,
   onReset,
 }: FiltersBarProps) {
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (/^(input|textarea|select)$/i.test(target.tagName) || target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const isDirty =
     Boolean(filters.search) ||
     filters.objects.length > 0 ||
@@ -201,11 +161,12 @@ export function FiltersBar({
   }
 
   return (
-    <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <FilterField label="Поиск" icon={Search} className="flex-1">
+    <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
+      <div className="flex flex-col gap-2.5">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(220px,1.2fr)_minmax(260px,0.9fr)_minmax(240px,0.8fr)_auto] lg:items-end">
+          <FilterField label="Поиск" icon={Search}>
             <TextInput
+              ref={searchRef}
               type="search"
               icon={<Search size={16} />}
               placeholder="id, объект, работа, договор, подрядчик…"
@@ -221,125 +182,77 @@ export function FiltersBar({
                   >
                     <X size={14} />
                   </button>
-                ) : null
+                ) : (
+                  <kbd className="pointer-events-none rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                    /
+                  </kbd>
+                )
               }
             />
           </FilterField>
-          <Button
-            onClick={onReset}
-            disabled={!isDirty}
-            className={cn(
-              'rounded-xl border-line-strong bg-surface text-[13px] shadow-sm transition-all sm:mb-px',
-              isDirty && 'hover:-translate-y-px hover:shadow-card',
-            )}
-          >
-            <RotateCcw size={15} />
-            Сбросить
-          </Button>
-        </div>
 
-        <div className="rounded-2xl border border-line/80 bg-surface-2/35 p-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <FilterField label="Объект" icon={MapPin}>
-              <MultiSelect
-                options={objectOptions}
-                selected={filters.objects}
-                onChange={(objects) => onPatch({ objects })}
-                placeholder="Все объекты"
-                searchPlaceholder="Поиск объекта…"
-              />
-            </FilterField>
-            <FilterField label="Подрядчик" icon={Users}>
-              <MultiSelect
-                options={contractorOptions}
-                selected={filters.contractors}
-                onChange={(contractors) => onPatch({ contractors })}
-                placeholder="Все подрядчики"
-                searchPlaceholder="Поиск подрядчика…"
-              />
-            </FilterField>
-            <FilterField label="Вид работ" icon={Layers}>
-              <MultiSelect
-                options={workOptions}
-                selected={filters.works}
-                onChange={(works) => onPatch({ works })}
-                placeholder="Все виды работ"
-                searchPlaceholder="Поиск вида работ…"
-              />
-            </FilterField>
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line/70 pt-3 lg:grid-cols-4">
-            <FilterField label="Дата от" icon={CalendarDays}>
+          <FilterField label="Период" icon={CalendarDays}>
+            <div className="grid grid-cols-2 gap-2">
               <DatePicker
                 value={filters.dateFrom}
                 max={filters.dateTo || undefined}
                 onChange={(value) => onPatch({ dateFrom: value })}
               />
-            </FilterField>
-            <FilterField label="Дата до" icon={CalendarDays}>
               <DatePicker
                 value={filters.dateTo}
                 min={filters.dateFrom || undefined}
                 onChange={(value) => onPatch({ dateTo: value })}
               />
-            </FilterField>
-            <FilterField label="Стоимость от" icon={Wallet}>
+            </div>
+          </FilterField>
+
+          <FilterField label="Стоимость" icon={Wallet}>
+            <div className="grid grid-cols-2 gap-2">
               <TextInput
                 type="number"
                 min={0}
                 step="any"
                 inputMode="decimal"
-                placeholder="0"
+                placeholder="от"
                 value={filters.costFrom}
                 onChange={(event) => onPatch({ costFrom: event.target.value })}
               />
-            </FilterField>
-            <FilterField label="Стоимость до" icon={Wallet}>
               <TextInput
                 type="number"
                 min={0}
                 step="any"
                 inputMode="decimal"
-                placeholder="∞"
+                placeholder="до"
                 value={filters.costTo}
                 onChange={(event) => onPatch({ costTo: event.target.value })}
               />
-            </FilterField>
+            </div>
+          </FilterField>
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              onClick={onReset}
+              disabled={!isDirty}
+              className={cn(
+                'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
+                isDirty &&
+                  'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
+              )}
+            >
+              <RotateCcw size={15} />
+              Сбросить
+              {activeChips.length > 0 ? (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
+                  {activeChips.length}
+                </span>
+              ) : null}
+            </Button>
+            <TableSettingsControls settings={settings} />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-            <SlidersHorizontal size={12} className="text-muted/75" />
-            Статус
-          </span>
-          <StatusChip
-            label="Все"
-            count={statusCounts.total}
-            active={filters.status === 'all'}
-            onClick={() => onPatch({ status: 'all' })}
-          />
-          {STATUS_GROUPS.map((group) => (
-            <StatusChip
-              key={group.value}
-              label={group.label}
-              count={statusCounts[group.value]}
-              active={filters.status === group.value}
-              onClick={() => onPatch({ status: group.value as StatusGroup })}
-            />
-          ))}
-          <span
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] text-muted shadow-sm"
-            aria-live="polite"
-          >
-            Найдено <b className="font-semibold text-ink">{formatNumber(resultCount)}</b> из{' '}
-            {formatNumber(totalCount)}
-          </span>
-        </div>
-
         {activeChips.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-3">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
             <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
               Применено
             </span>

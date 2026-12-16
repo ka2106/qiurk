@@ -10,6 +10,14 @@ export const STATUS_GROUPS: ReadonlyArray<{ value: FilterStatusGroup; label: str
   { value: 'other', label: 'Прочие' },
 ];
 
+export const STATUS_FILTER_LABELS: Record<StatusGroup, string> = {
+  all: 'Все',
+  active: 'Законтрактованные',
+  're-signed': 'Переподписан',
+  terminated: 'Расторгнутые',
+  other: 'Прочие',
+};
+
 export const EMPTY_STATUS_LABEL = 'Без статуса';
 
 /** Канонические статусы КС2, которые участвуют в KPI. */

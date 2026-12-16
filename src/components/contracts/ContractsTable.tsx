@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -11,8 +11,9 @@ import {
   useTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin, MousePointerClick } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import type { TableSettings } from '../../hooks/useTableSettings';
 import type { DogovorRow } from '../../types/qiurk';
 import { cn } from '../../lib/cn';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
@@ -46,11 +47,23 @@ function createColumns(
       header: 'ID A',
       sortFn: 'basic',
       sortDescFirst: false,
-      cell: (info) => (
-        <span className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted">
-          {info.getValue()}
-        </span>
-      ),
+      cell: (info) => {
+        const row = info.row.original;
+        return (
+          <button
+            type="button"
+            title="Открыть карточку договора"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(row.idA, row.idH);
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+            className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            {info.getValue()}
+          </button>
+        );
+      },
     }),
     columnHelper.accessor('object', {
       header: 'Объект',
@@ -274,7 +287,7 @@ function createColumns(
               event.stopPropagation();
               onOpen(row.idA, row.idH);
             }}
-            className="mx-auto grid size-7 place-items-center rounded-full text-muted transition-all duration-150 hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="mx-auto grid size-7 place-items-center rounded-lg border border-line bg-surface-2/70 text-muted shadow-sm transition-all duration-150 hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40 group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent"
           >
             <ChevronRight
               size={15}
@@ -298,10 +311,8 @@ const COLUMN_WIDTHS: Record<string, number> = {
   paid: 128,
   closed: 128,
   toClose: 128,
-  open: 32,
+  open: 40,
 };
-
-const ROW_HEIGHT = 54;
 
 function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
   if (direction === 'asc') return <ChevronUp size={14} className="shrink-0" />;
@@ -317,6 +328,7 @@ export interface ContractsTableProps {
   onOpen: (idA: number, idH: number) => void;
   onOpenObject: (value: string) => void;
   onOpenContractor: (value: string) => void;
+  settings: TableSettings;
 }
 
 export function ContractsTable({
@@ -327,9 +339,12 @@ export function ContractsTable({
   onOpen,
   onOpenObject,
   onOpenContractor,
+  settings,
 }: ContractsTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sorting, setSorting] = useState<SortingState>([{ id: 'date', desc: true }]);
+  const { density, hiddenColumns } = settings;
+  const rowHeight = density === 'compact' ? 44 : 54;
 
   const handleSortColumn = useCallback((columnId: 'object' | 'contractor') => {
     setSorting((previous) => {
@@ -340,9 +355,21 @@ export function ContractsTable({
   }, []);
 
   const columns = useMemo(
-    () => createColumns(handleSortColumn, onOpen, onOpenObject, onOpenContractor),
-    [handleSortColumn, onOpen, onOpenObject, onOpenContractor],
+    () =>
+      createColumns(handleSortColumn, onOpen, onOpenObject, onOpenContractor).filter((column) => {
+        const def = column as { id?: string; accessorKey?: unknown };
+        const columnId =
+          def.id ?? (typeof def.accessorKey === 'string' ? def.accessorKey : undefined);
+        return !columnId || !hiddenColumns.has(columnId);
+      }),
+    [handleSortColumn, onOpen, onOpenObject, onOpenContractor, hiddenColumns],
   );
+
+  const minTableWidth = columns.reduce((sum, column) => {
+    const def = column as { id?: string; accessorKey?: unknown };
+    const columnId = def.id ?? (typeof def.accessorKey === 'string' ? def.accessorKey : undefined);
+    return sum + (columnId ? (COLUMN_WIDTHS[columnId] ?? 100) : 100);
+  }, 0);
 
   const tableData = useMemo<ContractTableRow[]>(
     () =>
@@ -368,9 +395,13 @@ export function ContractsTable({
   const virtualizer = useVirtualizer({
     count: tableRows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 14,
   });
+
+  useEffect(() => {
+    virtualizer.measure();
+  }, [rowHeight, virtualizer, columns]);
 
   const virtualRows = virtualizer.getVirtualItems();
   const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
@@ -383,6 +414,16 @@ export function ContractsTable({
 
   return (
     <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 text-[11px] text-muted sm:px-5">
+        <span className="inline-flex items-center gap-1.5">
+          <MousePointerClick size={13} className="shrink-0 text-accent/80" />
+          Клик по строке открывает карточку договора
+        </span>
+        <span className="hidden md:inline">
+          Клик по объекту или подрядчику — сортировка · иконка рядом — карточка
+        </span>
+      </div>
+
       <div className="relative">
         <div
           ref={scrollRef}
@@ -391,7 +432,10 @@ export function ContractsTable({
           tabIndex={0}
           className="table-scroll h-[min(68vh,760px)] min-h-[420px] overflow-auto overscroll-contain bg-surface outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30"
         >
-          <table className="w-full min-w-[1276px] table-fixed border-separate border-spacing-0">
+          <table
+            className="w-full table-fixed border-separate border-spacing-0"
+            style={{ minWidth: Math.max(320, minTableWidth) }}
+          >
             <caption className="sr-only">Реестр договоров</caption>
             <colgroup>
               {headerGroup?.headers.map((header) => (
@@ -465,7 +509,7 @@ export function ContractsTable({
                 return (
                   <tr
                     key={row.id}
-                    style={{ height: ROW_HEIGHT }}
+                    style={{ height: rowHeight }}
                     onClick={() => onOpen(row.original.idA, row.original.idH)}
                     className={cn(
                       'group cursor-pointer transition-colors duration-150',
@@ -518,16 +562,15 @@ export function ContractsTable({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/35 px-4 py-3 text-[11px] text-muted sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/35 px-4 py-2.5 text-[11px] text-muted sm:px-5">
         <span className="inline-flex items-center gap-1.5">
           <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold tabular-nums text-ink">
             {formatNumber(rows.length)}
           </span>
-          строк из {formatNumber(total)} · прокрутка колесом или трекпадом
+          строк из {formatNumber(total)}
+          <span className="hidden lg:inline"> · прокрутка колесом или трекпадом</span>
         </span>
-        <span className="hidden items-center gap-1.5 sm:inline-flex">
-          Клик по строке — карточка договора · сортировка по заголовку
-        </span>
+
       </div>
     </div>
   );

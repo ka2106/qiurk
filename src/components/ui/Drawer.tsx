@@ -1,17 +1,28 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { Button } from './Button';
+import { cn } from '../../lib/cn';
 
 export interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   subtitle?: ReactNode;
+  expanded?: boolean;
+  onBack?: () => void;
   children: ReactNode;
 }
 
-export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  expanded = false,
+  onBack,
+  children,
+}: DrawerProps) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -79,9 +90,23 @@ export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex h-full w-full max-w-[900px] animate-drawer-in flex-col border-l border-line bg-surface shadow-pop"
+        className={cn(
+          'relative flex h-full w-full animate-drawer-in flex-col border-l border-line bg-surface shadow-pop transition-[max-width] duration-300 ease-out',
+          expanded ? 'max-w-[min(96vw,1560px)]' : 'max-w-[900px]',
+        )}
       >
-        <header className="flex items-start gap-3 border-b border-line px-4 py-4 sm:px-6">
+        <header className="flex items-start gap-2 border-b border-line px-4 py-4 sm:px-6">
+          {onBack ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onBack}
+              aria-label="Вернуться к предыдущей карточке"
+              title="Вернуться к предыдущей карточке"
+            >
+              <ArrowLeft size={18} />
+            </Button>
+          ) : null}
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="truncate text-base font-semibold text-ink">
               {title}

@@ -23,7 +23,7 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
         <StatCard
           label="Договоров"
           value={formatNumber(kpi.contractedUnique)}
-          hint="законтрактованные, стоимость > 0"
+          hint="законтрактовано"
           icon={FileText}
           tone="neutral"
           loading={loading}
@@ -32,7 +32,7 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           label="Сумма договоров"
           value={formatMoneyCompact(kpi.contractedCost)}
           valueTitle={formatMoney(kpi.contractedCost)}
-          hint={`законтрактованных строк: ${formatNumber(kpi.contracted)}`}
+          hint="сумма законтрактованных"
           icon={Wallet}
           tone="accent"
           loading={loading}

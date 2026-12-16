@@ -13,6 +13,7 @@ interface CollapsibleStatsSectionProps {
   loading: boolean;
   empty: boolean;
   columns?: 4 | 5;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }
 
@@ -24,6 +25,7 @@ export function CollapsibleStatsSection({
   loading,
   empty,
   columns = 4,
+  onOpenChange,
   children,
 }: CollapsibleStatsSectionProps) {
   const [open, setOpen] = useState(false);
@@ -42,7 +44,11 @@ export function CollapsibleStatsSection({
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          onOpenChange?.(next);
+        }}
         className="flex w-full items-start gap-3 p-3.5 text-left sm:p-4"
       >
         <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl', tone)}>

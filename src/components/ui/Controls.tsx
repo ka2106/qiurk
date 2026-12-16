@@ -1,8 +1,9 @@
-import type {
-  InputHTMLAttributes,
-  LabelHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
+import {
+  forwardRef,
+  type InputHTMLAttributes,
+  type LabelHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
 } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/cn';
@@ -16,13 +17,10 @@ export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   wrapperClassName?: string;
 }
 
-export function TextInput({
-  className,
-  wrapperClassName,
-  icon,
-  trailing,
-  ...props
-}: TextInputProps) {
+export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
+  { className, wrapperClassName, icon, trailing, ...props },
+  ref,
+) {
   return (
     <div className={cn('relative', wrapperClassName)}>
       {icon ? (
@@ -31,6 +29,7 @@ export function TextInput({
         </span>
       ) : null}
       <input
+        ref={ref}
         className={cn(controlClass, icon ? 'pl-9' : null, trailing ? 'pr-9' : null, className)}
         {...props}
       />
@@ -39,7 +38,7 @@ export function TextInput({
       ) : null}
     </div>
   );
-}
+});
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   wrapperClassName?: string;

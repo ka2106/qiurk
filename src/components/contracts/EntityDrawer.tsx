@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Banknote,
   Building2,
@@ -42,6 +42,7 @@ const tdClass =
 interface ContractLine {
   idA: number;
   idH: number;
+  work: string;
   contract: string;
   object: string;
   contractor: string;
@@ -66,6 +67,8 @@ interface BreakdownLine {
 
 interface ClosingDoc {
   key: string;
+  idA: number;
+  contract: string;
   kind: 'КС2' | 'УПД';
   number: string;
   date: string;
@@ -110,10 +113,19 @@ export interface EntityDrawerProps {
   kind: 'contractor' | 'object';
   name: string | null;
   onClose: () => void;
+  onBack?: () => void;
   onOpenContract: (idA: number, idH: number) => void;
+  onOpenEntity?: (name: string) => void;
 }
 
-export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDrawerProps) {
+export function EntityDrawer({
+  kind,
+  name,
+  onClose,
+  onBack,
+  onOpenContract,
+  onOpenEntity,
+}: EntityDrawerProps) {
   const {
     contracts,
     summary,
@@ -125,7 +137,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
   } = useQiurkData();
 
   const contractsSort = useSortState<
-    'contract' | 'counterparty' | 'cost' | 'paid' | 'closed' | 'toClose'
+    'work' | 'counterparty' | 'cost' | 'paid' | 'closed' | 'toClose'
   >('cost', true);
   const breakdownSort = useSortState<
     'name' | 'contracts' | 'cost' | 'paid' | 'closed' | 'toClose'
@@ -134,10 +146,32 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
     'date',
     true,
   );
-  const closingsSort = useSortState<'kind' | 'number' | 'date' | 'amount' | 'status'>(
+  const closingsSort = useSortState<'contract' | 'kind' | 'number' | 'date' | 'amount' | 'status'>(
     'date',
     true,
   );
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+  const [closingKinds, setClosingKinds] = useState<Set<'КС2' | 'УПД'>>(
+    new Set(['КС2', 'УПД']),
+  );
+
+  function handleSectionOpen(key: string, open: boolean) {
+    setOpenSections((previous) => {
+      const next = new Set(previous);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  function toggleClosingKind(kindValue: 'КС2' | 'УПД') {
+    setClosingKinds((previous) => {
+      const next = new Set(previous);
+      if (next.has(kindValue)) next.delete(kindValue);
+      else next.add(kindValue);
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (name) void ensureRelated();
@@ -174,6 +208,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
       lines.push({
         idA,
         idH: latest.idH,
+        work: latest.work || '—',
         contract: stripLinks(latest.contract) || latest.contract || '—',
         object: latest.object || 'Объект не указан',
         contractor: latest.contractor || 'Подрядчик не указан',
@@ -216,6 +251,10 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
   }, [contractLines, kind]);
 
   const activeIds = useMemo(() => new Set(contractLines.map((line) => line.idA)), [contractLines]);
+  const contractByIdA = useMemo(
+    () => new Map(contractLines.map((line) => [line.idA, line])),
+    [contractLines],
+  );
 
   const payments = useMemo<OplataRow[]>(() => {
     if (relatedState !== 'ready' || !name) return [];
@@ -237,6 +276,8 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
       if (!activeIds.has(row.idA)) continue;
       docs.push({
         key: `ks2-${row.idH}-${row.ksNum}-${row.dateKs}`,
+        idA: row.idA,
+        contract: contractByIdA.get(row.idA)?.contract ?? `idA ${row.idA}`,
         kind: 'КС2',
         number: row.ksNum,
         date: row.dateKs,
@@ -249,6 +290,8 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
       if (!activeIds.has(row.idA)) continue;
       docs.push({
         key: `upd-${row.idH}-${row.updNum}-${row.dateUpd}`,
+        idA: row.idA,
+        contract: contractByIdA.get(row.idA)?.contract ?? `idA ${row.idA}`,
         kind: 'УПД',
         number: row.updNum,
         date: row.dateUpd,
@@ -258,7 +301,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
     }
 
     return docs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [related.ks2, related.upd, relatedState, activeIds]);
+  }, [related.ks2, related.upd, relatedState, activeIds, contractByIdA]);
 
   const kpi = useMemo(
     () => (summary ? computeKpiFromSummary(baseRows, summary) : EMPTY_KPI),
@@ -280,9 +323,8 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
   const updDocsSum = sumOf(updDocs, (doc) => doc.amount);
   const closingsSum = ks2DocsSum + updDocsSum;
 
-  const contractByIdA = new Map(contractLines.map((line) => [line.idA, line]));
   const sortedContractLines = sortByState(contractLines, contractsSort.sort, (line, key) => {
-    if (key === 'contract') return line.contract;
+    if (key === 'work') return line.work;
     if (key === 'counterparty') return kind === 'contractor' ? line.object : line.contractor;
     return line[key];
   });
@@ -308,10 +350,11 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
     if (key === 'number') return doc.number;
     if (key === 'date') return doc.date;
     if (key === 'kind') return doc.kind;
+    if (key === 'contract') return doc.contract;
     return doc.status;
   });
+  const displayedClosings = sortedClosings.filter((doc) => closingKinds.has(doc.kind));
 
-  const title = kind === 'object' ? `Объект: ${name}` : `Подрядчик: ${name}`;
   const breakdownTitle = kind === 'object' ? 'Подрядчики' : 'Объекты';
   const counterpartyLabel = kind === 'object' ? 'Подрядчик' : 'Объект';
 
@@ -372,8 +415,9 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
     <Drawer
       open
       onClose={onClose}
-      title={title}
-      subtitle={`${formatNumber(contractLines.length)} договоров · ${formatNumber(breakdownLines.length)} ${kind === 'object' ? 'подрядчиков' : 'объектов'}`}
+      onBack={onBack}
+      title={name}
+      expanded={openSections.size > 0}
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -437,6 +481,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
         </div>
 
         <CollapsibleStatsSection
+          onOpenChange={(open) => handleSectionOpen('contracts', open)}
           title="Договоры"
           icon={FileText}
           tone="bg-accent-soft text-accent"
@@ -458,7 +503,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
               </colgroup>
               <thead>
                 <tr>
-                  <SortableTh label="Договор" sortKey="contract" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} />
+                  <SortableTh label="Вид работ" sortKey="work" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} />
                   <SortableTh label={counterpartyLabel} sortKey="counterparty" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} />
                   <SortableTh label="Сумма" sortKey="cost" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} alignRight />
                   <SortableTh label="Оплачено" sortKey="paid" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} alignRight />
@@ -477,24 +522,43 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
                     <td className={tdClass}>
                       <button
                         type="button"
-                        title={line.contract}
+                        title={`${line.work} — ${line.contract}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           onOpenContract(line.idA, line.idH);
                         }}
                         className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent"
                       >
-                        {line.contract}
+                        {line.work}
                       </button>
-                      <span className="font-mono text-[10px] text-muted">idA {line.idA}</span>
+                      <span
+                        className="block w-full truncate text-[10px] leading-tight text-muted"
+                        title={line.contract}
+                      >
+                        {line.contract}
+                      </span>
                     </td>
                     <td className={tdClass}>
-                      <div
-                        className="w-full truncate"
-                        title={kind === 'contractor' ? line.object : line.contractor}
-                      >
-                        {kind === 'contractor' ? line.object : line.contractor}
-                      </div>
+                      {onOpenEntity ? (
+                        <button
+                          type="button"
+                          title={`Открыть карточку: ${kind === 'contractor' ? line.object : line.contractor}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onOpenEntity(kind === 'contractor' ? line.object : line.contractor);
+                          }}
+                          className="block w-full truncate text-left text-ink-soft transition-colors hover:text-accent hover:underline"
+                        >
+                          {kind === 'contractor' ? line.object : line.contractor}
+                        </button>
+                      ) : (
+                        <div
+                          className="w-full truncate"
+                          title={kind === 'contractor' ? line.object : line.contractor}
+                        >
+                          {kind === 'contractor' ? line.object : line.contractor}
+                        </div>
+                      )}
                     </td>
                     <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
                       {formatMoney(line.cost)}
@@ -540,6 +604,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
         </CollapsibleStatsSection>
 
         <CollapsibleStatsSection
+          onOpenChange={(open) => handleSectionOpen('breakdown', open)}
           title={breakdownTitle}
           icon={kind === 'object' ? Users : MapPin}
           tone="bg-info-soft text-info"
@@ -572,9 +637,20 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
                 {sortedBreakdownLines.map((line) => (
                   <tr key={line.name} className="transition-colors hover:bg-surface-2/50">
                     <td className={cn(tdClass, 'font-medium text-ink')}>
-                      <div className="w-full truncate" title={line.name}>
-                        {line.name}
-                      </div>
+                      {onOpenEntity ? (
+                        <button
+                          type="button"
+                          title={`Открыть карточку: ${line.name}`}
+                          onClick={() => onOpenEntity(line.name)}
+                          className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
+                        >
+                          {line.name}
+                        </button>
+                      ) : (
+                        <div className="w-full truncate" title={line.name}>
+                          {line.name}
+                        </div>
+                      )}
                     </td>
                     <td className={cn(tdClass, 'text-right tabular-nums')}>
                       {formatNumber(line.contracts)}
@@ -607,6 +683,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
         </CollapsibleStatsSection>
 
         <CollapsibleStatsSection
+          onOpenChange={(open) => handleSectionOpen('payments', open)}
           title="Оплаты"
           icon={Banknote}
           tone="bg-warning-soft text-warning"
@@ -653,8 +730,8 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
                           {formatDate(row.date)}
                         </td>
                         <td className={tdClass}>
-                          <div className="w-full truncate" title={line?.contract || String(row.idA ?? '')}>
-                            {line?.contract || (row.idA !== null ? `idA ${row.idA}` : '—')}
+                          <div className="w-full truncate" title={line?.contract}>
+                            {line?.contract || '—'}
                           </div>
                         </td>
                         <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
@@ -682,6 +759,7 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
         </CollapsibleStatsSection>
 
         <CollapsibleStatsSection
+          onOpenChange={(open) => handleSectionOpen('closures', open)}
           title="Закрытия"
           icon={PieChart}
           tone="bg-success-soft text-success"
@@ -701,49 +779,116 @@ export function EntityDrawer({ kind, name, onClose, onOpenContract }: EntityDraw
               }
             />
           ) : (
-            <div className="max-h-[420px] overflow-y-auto overflow-x-hidden">
-              <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
-                <colgroup>
-                  <col style={{ width: '10%' }} />
-                  <col style={{ width: '16%' }} />
-                  <col style={{ width: '16%' }} />
-                  <col style={{ width: '22%' }} />
-                  <col style={{ width: '36%' }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <SortableTh label="Тип" sortKey="kind" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
-                    <SortableTh label="Номер" sortKey="number" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
-                    <SortableTh label="Дата" sortKey="date" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
-                    <SortableTh label="Сумма" sortKey="amount" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} alignRight />
-                    <SortableTh label="Статус" sortKey="status" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} alignRight />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedClosings.map((doc) => (
-                    <tr key={doc.key} className="transition-colors hover:bg-surface-2/50">
-                      <td className={tdClass}>
-                        <Badge tone={doc.kind === 'КС2' ? 'accent' : 'info'}>{doc.kind}</Badge>
-                      </td>
-                      <td className={cn(tdClass, 'font-medium text-ink')}>{doc.number || '—'}</td>
-                      <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
-                        {formatDate(doc.date)}
-                      </td>
-                      <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
-                        {formatMoney(doc.amount)}
-                      </td>
-                      <td className={cn(tdClass, 'text-right')}>
-                        {doc.status ? (
-                          <Badge tone={statusTone(doc.status)}>{statusLabel(doc.status)}</Badge>
-                        ) : (
-                          '—'
+            <>
+              <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2/35 px-3 py-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  Показать
+                </span>
+                {(
+                  [
+                    { kind: 'КС2' as const, count: ks2Docs.length },
+                    { kind: 'УПД' as const, count: updDocs.length },
+                  ]
+                ).map(({ kind: docKind, count }) => {
+                  const active = closingKinds.has(docKind);
+                  return (
+                    <button
+                      key={docKind}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleClosingKind(docKind)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+                        active
+                          ? 'border-accent/60 bg-accent-soft text-accent'
+                          : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
+                      )}
+                    >
+                      {docKind}
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
+                          active ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-muted',
                         )}
-                      </td>
+                      >
+                        {formatNumber(count)}
+                      </span>
+                    </button>
+                  );
+                })}
+                <span className="ml-auto text-[11px] text-muted">
+                  Показано {formatNumber(displayedClosings.length)} из{' '}
+                  {formatNumber(sortedClosings.length)}
+                </span>
+              </div>
+              <div className="max-h-[420px] overflow-y-auto overflow-x-hidden">
+                <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
+                  <colgroup>
+                    <col style={{ width: '26%' }} />
+                    <col style={{ width: '8%' }} />
+                    <col style={{ width: '11%' }} />
+                    <col style={{ width: '11%' }} />
+                    <col style={{ width: '16%' }} />
+                    <col style={{ width: '28%' }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <SortableTh
+                        label="Договор"
+                        sortKey="contract"
+                        sort={closingsSort.sort}
+                        onSort={closingsSort.toggle}
+                        className={thClass}
+                      />
+                      <SortableTh label="Тип" sortKey="kind" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
+                      <SortableTh label="Номер" sortKey="number" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
+                      <SortableTh label="Дата" sortKey="date" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
+                      <SortableTh label="Сумма" sortKey="amount" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} alignRight />
+                      <SortableTh label="Статус" sortKey="status" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} alignRight />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {displayedClosings.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-3 py-6 text-center text-xs text-muted"
+                        >
+                          Нет документов выбранных типов
+                        </td>
+                      </tr>
+                    ) : (
+                      displayedClosings.map((doc) => (
+                        <tr key={doc.key} className="transition-colors hover:bg-surface-2/50">
+                          <td className={tdClass}>
+                            <div className="w-full truncate font-medium text-ink" title={doc.contract}>
+                              {doc.contract}
+                            </div>
+                          </td>
+                          <td className={tdClass}>
+                            <Badge tone={doc.kind === 'КС2' ? 'accent' : 'info'}>{doc.kind}</Badge>
+                          </td>
+                          <td className={cn(tdClass, 'font-medium text-ink')}>{doc.number || '—'}</td>
+                          <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                            {formatDate(doc.date)}
+                          </td>
+                          <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                            {formatMoney(doc.amount)}
+                          </td>
+                          <td className={cn(tdClass, 'text-right')}>
+                            {doc.status ? (
+                              <Badge tone={statusTone(doc.status)}>{statusLabel(doc.status)}</Badge>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CollapsibleStatsSection>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Banknote, ClipboardList, FileCheck2, FileText } from 'lucide-react';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { cn } from '../../lib/cn';
@@ -133,6 +133,7 @@ export interface ContractDrawerProps {
   idA: number | null;
   idH: number | null;
   onClose: () => void;
+  onBack?: () => void;
   onOpenObject?: (value: string) => void;
   onOpenContractor?: (value: string) => void;
 }
@@ -141,9 +142,20 @@ export function ContractDrawer({
   idA,
   idH,
   onClose,
+  onBack,
   onOpenObject,
   onOpenContractor,
 }: ContractDrawerProps) {
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+
+  function handleSectionOpen(key: string, open: boolean) {
+    setOpenSections((previous) => {
+      const next = new Set(previous);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
   const { indices, relatedState, relatedError, ensureRelated } = useQiurkData();
 
   const contractRows = sortByDateAsc(
@@ -247,14 +259,10 @@ export function ContractDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      title={
-        current
-          ? stripLinks(current.contract) || `Договор idA ${current.idA}`
-          : 'Договор'
-      }
-      subtitle={
-        current ? `${current.object || 'Объект не указан'} · idA ${current.idA}` : undefined
-      }
+      onBack={onBack}
+      expanded={openSections.size > 0}
+      title={current ? stripLinks(current.contract) || 'Договор' : 'Договор'}
+      subtitle={current ? current.object || 'Объект не указан' : undefined}
     >
       {current ? (
         <div className="space-y-6">
@@ -336,6 +344,7 @@ export function ContractDrawer({
           </section>
 
           <CollapsibleStatsSection
+            onOpenChange={(open) => handleSectionOpen('documents', open)}
             title="Документы по договору"
             icon={FileText}
             tone="bg-accent-soft text-accent"
@@ -347,6 +356,7 @@ export function ContractDrawer({
           </CollapsibleStatsSection>
 
           <CollapsibleStatsSection
+            onOpenChange={(open) => handleSectionOpen('ks2', open)}
             title="КС2"
             icon={ClipboardList}
             tone="bg-info-soft text-info"
@@ -424,6 +434,7 @@ export function ContractDrawer({
           </CollapsibleStatsSection>
 
           <CollapsibleStatsSection
+            onOpenChange={(open) => handleSectionOpen('upd', open)}
             title="УПД"
             icon={FileCheck2}
             tone="bg-success-soft text-success"
@@ -468,6 +479,7 @@ export function ContractDrawer({
           </CollapsibleStatsSection>
 
           <CollapsibleStatsSection
+            onOpenChange={(open) => handleSectionOpen('oplaty', open)}
             title="Оплаты"
             icon={Banknote}
             tone="bg-warning-soft text-warning"

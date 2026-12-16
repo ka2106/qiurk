@@ -171,7 +171,7 @@ export function AnalyticsPage() {
         <StatCard
           label="Средний договор"
           value={formatMoneyCompact(averageContract)}
-          hint={`${formatNumber(kpi.contractedUnique)} уникальных id A`}
+          hint={`${formatNumber(kpi.contractedUnique)} уникальных договоров`}
           icon={Wallet}
           tone="accent"
         />

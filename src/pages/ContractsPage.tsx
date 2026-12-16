@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Database } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
 import { ContractDrawer } from '../components/contracts/ContractDrawer';
 import { ContractsTable } from '../components/contracts/ContractsTable';
 import { EntityDrawer } from '../components/contracts/EntityDrawer';
@@ -7,7 +7,6 @@ import { FiltersBar } from '../components/contracts/FiltersBar';
 import { KpiGrid } from '../components/contracts/KpiGrid';
 import { TableStats } from '../components/contracts/TableStats';
 import { PageHeader } from '../components/layout/PageHeader';
-import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { ErrorNotice, Skeleton } from '../components/ui/Feedback';
@@ -23,8 +22,8 @@ import {
 import { useContractsFilters } from '../hooks/useContractsFilters';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
+import { useTableSettings } from '../hooks/useTableSettings';
 import { excludeCisObjects } from '../lib/cis';
-import { formatNumber, plural } from '../lib/format';
 
 function parseId(value: string | null): number | null {
   if (!value) return null;
@@ -73,6 +72,7 @@ export function ContractsPage() {
     reload,
   } = useQiurkData();
   const { filters, patch, reset, params, setParams } = useContractsFilters();
+  const tableSettings = useTableSettings();
 
   const baseContracts = useMemo(
     () => (excludeCis ? excludeCisObjects(contracts) : contracts),
@@ -171,38 +171,52 @@ export function ContractsPage() {
     return map;
   }, [summary]);
 
+  const location = useLocation();
+  const navigate = useNavigate();
   const selectedIdA = parseId(params.get('contract'));
   const selectedIdH = parseId(params.get('row'));
   const selectedObject = params.get('objectCard');
   const selectedContractor = params.get('contractorCard');
+  const currentCardOpen =
+    selectedIdA !== null || Boolean(selectedObject) || Boolean(selectedContractor);
+  const cardDepth = (location.state as { cardDepth?: number } | null)?.cardDepth ?? 0;
+  const nextCardDepth = currentCardOpen ? Math.max(cardDepth, 1) + 1 : 1;
+  const canGoBack = currentCardOpen && cardDepth > 1;
+  const goBack = useCallback(() => navigate(-1), [navigate]);
 
   const openContract = useCallback(
     (idA: number, idH: number) => {
       // push, а не replace: кнопка «Назад» должна закрывать карточку.
-      setParams((previous) => {
-        const updated = new URLSearchParams(previous);
-        updated.delete('objectCard');
-        updated.delete('contractorCard');
-        updated.set('contract', String(idA));
-        updated.set('row', String(idH));
-        return updated;
-      });
+      setParams(
+        (previous) => {
+          const updated = new URLSearchParams(previous);
+          updated.delete('objectCard');
+          updated.delete('contractorCard');
+          updated.set('contract', String(idA));
+          updated.set('row', String(idH));
+          return updated;
+        },
+        { state: { cardDepth: nextCardDepth } },
+      );
     },
-    [setParams],
+    [setParams, nextCardDepth],
   );
 
   const openObject = useCallback(
     (value: string) => {
-      setParams((previous) => {
-        const updated = new URLSearchParams(previous);
-        updated.delete('contract');
-        updated.delete('row');
-        updated.delete('contractorCard');
-        updated.set('objectCard', value);
-        return updated;
-      });
+      setParams(
+        (previous) => {
+          const updated = new URLSearchParams(previous);
+          updated.delete('contract');
+          updated.delete('row');
+          updated.delete('contractorCard');
+          updated.set('objectCard', value);
+          return updated;
+        },
+        { state: { cardDepth: nextCardDepth } },
+      );
     },
-    [setParams],
+    [setParams, nextCardDepth],
   );
 
   const closeObject = useCallback(() => {
@@ -218,16 +232,19 @@ export function ContractsPage() {
 
   const openContractor = useCallback(
     (value: string) => {
-      setParams((previous) => {
-        const updated = new URLSearchParams(previous);
-        updated.delete('contract');
-        updated.delete('row');
-        updated.delete('objectCard');
-        updated.set('contractorCard', value);
-        return updated;
-      });
+      setParams(
+        (previous) => {
+          const updated = new URLSearchParams(previous);
+          updated.delete('contract');
+          updated.delete('row');
+          updated.delete('objectCard');
+          updated.set('contractorCard', value);
+          return updated;
+        },
+        { state: { cardDepth: nextCardDepth } },
+      );
     },
-    [setParams],
+    [setParams, nextCardDepth],
   );
 
   const closeContractor = useCallback(() => {
@@ -280,13 +297,6 @@ export function ContractsPage() {
         eyebrow="Реестр"
         title="Договоры"
         description="Все строки выгрузки с фильтрами по объекту, подрядчику и статусу. Клик по объекту или подрядчику сортирует таблицу, по строке — открывает карточку договора с КС2, УПД и оплатами."
-        actions={
-          <Badge tone="accent" className="h-7 gap-1.5 px-3 text-[12px]">
-            <Database size={13} />
-            {formatNumber(pricedContracts.length)}{' '}
-            {plural(pricedContracts.length, 'строка', 'строки', 'строк')}
-          </Badge>
-        }
       />
 
       {summaryState === 'error' ? (
@@ -308,16 +318,19 @@ export function ContractsPage() {
           filters={filters}
           searchValue={search}
           onSearchChange={setSearch}
-          objectOptions={objectOptions}
-          contractorOptions={contractorOptions}
-          workOptions={workOptions}
-          statusCounts={statusCounts}
-          resultCount={filtered.length}
-          totalCount={pricedContracts.length}
+          settings={tableSettings}
           onPatch={patch}
           onReset={reset}
         />
-        <TableStats stats={tableStats} />
+        <TableStats
+          stats={tableStats}
+          objectOptions={objectOptions}
+          contractorOptions={contractorOptions}
+          workOptions={workOptions}
+          filters={filters}
+          statusCounts={statusCounts}
+          onPatch={patch}
+        />
         <ContractsTable
           rows={filtered}
           total={pricedContracts.length}
@@ -326,6 +339,7 @@ export function ContractsPage() {
           onOpen={openContract}
           onOpenObject={openObject}
           onOpenContractor={openContractor}
+          settings={tableSettings}
         />
       </Card>
 
@@ -334,22 +348,27 @@ export function ContractsPage() {
         idA={selectedIdA}
         idH={selectedIdH}
         onClose={closeContract}
+        onBack={canGoBack ? goBack : undefined}
         onOpenObject={openObject}
         onOpenContractor={openContractor}
       />
       <EntityDrawer
-        key={selectedObject ?? 'none'}
+        key={selectedObject ? `object:${selectedObject}` : 'object:none'}
         kind="object"
         name={selectedObject}
         onClose={closeObject}
+        onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
+        onOpenEntity={openContractor}
       />
       <EntityDrawer
-        key={selectedContractor ?? 'none'}
+        key={selectedContractor ? `contractor:${selectedContractor}` : 'contractor:none'}
         kind="contractor"
         name={selectedContractor}
         onClose={closeContractor}
+        onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
+        onOpenEntity={openObject}
       />
     </div>
   );

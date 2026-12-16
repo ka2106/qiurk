@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin, Users, Wallet } from 'lucide-react';
 import { EntityDrawer } from '../components/contracts/EntityDrawer';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -332,17 +332,26 @@ function EntitySummaryTable({
 export function EntitiesPage() {
   usePageTitle('Объекты и подрядчики');
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const selectedObject = params.get('objectCard');
   const selectedContractor = params.get('contractorCard');
+  const currentCardOpen = Boolean(selectedObject || selectedContractor);
+  const cardDepth = (location.state as { cardDepth?: number } | null)?.cardDepth ?? 0;
+  const nextCardDepth = currentCardOpen ? Math.max(cardDepth, 1) + 1 : 1;
+  const canGoBack = currentCardOpen && cardDepth > 1;
+  const goBack = () => navigate(-1);
 
   const openObject = (name: string) => {
-    setParams((previous) => {
-      const updated = new URLSearchParams(previous);
-      updated.delete('contractorCard');
-      updated.set('objectCard', name);
-      return updated;
-    });
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('contractorCard');
+        updated.set('objectCard', name);
+        return updated;
+      },
+      { state: { cardDepth: nextCardDepth } },
+    );
   };
 
   const closeObject = () => {
@@ -357,12 +366,15 @@ export function EntitiesPage() {
   };
 
   const openContractor = (name: string) => {
-    setParams((previous) => {
-      const updated = new URLSearchParams(previous);
-      updated.delete('objectCard');
-      updated.set('contractorCard', name);
-      return updated;
-    });
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('objectCard');
+        updated.set('contractorCard', name);
+        return updated;
+      },
+      { state: { cardDepth: nextCardDepth } },
+    );
   };
 
   const closeContractor = () => {
@@ -377,7 +389,9 @@ export function EntitiesPage() {
   };
 
   const openContract = (idA: number, idH: number) => {
-    navigate(`/contracts?contract=${idA}&row=${idH}`);
+    navigate(`/contracts?contract=${idA}&row=${idH}`, {
+      state: { cardDepth: nextCardDepth },
+    });
   };
 
   const {
@@ -541,18 +555,22 @@ export function EntitiesPage() {
       )}
 
       <EntityDrawer
-        key={selectedObject ?? 'none'}
+        key={selectedObject ? `object:${selectedObject}` : 'object:none'}
         kind="object"
         name={selectedObject}
         onClose={closeObject}
+        onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
+        onOpenEntity={openContractor}
       />
       <EntityDrawer
-        key={selectedContractor ?? 'none'}
+        key={selectedContractor ? `contractor:${selectedContractor}` : 'contractor:none'}
         kind="contractor"
         name={selectedContractor}
         onClose={closeContractor}
+        onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
+        onOpenEntity={openObject}
       />
     </div>
   );
