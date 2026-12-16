@@ -6,6 +6,7 @@ export interface DogovorRow {
   work: string;
   contractor: string;
   contract: string;
+  contractUrl: string;
   date: string;
   cost: number | null;
   report: string;
@@ -28,6 +29,7 @@ export interface Ks2Row {
   sumKs: number | null;
   idStatus: string;
   payment: string;
+  linkUrl: string;
   status: string;
 }
 

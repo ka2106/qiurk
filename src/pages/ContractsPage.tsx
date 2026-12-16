@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Database } from 'lucide-react';
 import { ContractDrawer } from '../components/contracts/ContractDrawer';
 import { ContractsTable } from '../components/contracts/ContractsTable';
+import { EntityDrawer } from '../components/contracts/EntityDrawer';
 import { FiltersBar } from '../components/contracts/FiltersBar';
 import { KpiGrid } from '../components/contracts/KpiGrid';
+import { TableStats } from '../components/contracts/TableStats';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -14,11 +16,14 @@ import {
   countByStatus,
   EMPTY_KPI,
   filterContracts,
+  isPricedContract,
+  summarizeTableRows,
   uniqueValues,
 } from '../data/selectors';
 import { useContractsFilters } from '../hooks/useContractsFilters';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
+import { excludeCisObjects } from '../lib/cis';
 import { formatNumber, plural } from '../lib/format';
 
 function parseId(value: string | null): number | null {
@@ -35,8 +40,8 @@ function ContractsSkeleton() {
         title="Договоры"
         description="Загружаем реестр договоров и связанные документы."
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, index) => (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
             className="rounded-card border border-line bg-surface p-5 shadow-card"
@@ -57,9 +62,22 @@ function ContractsSkeleton() {
 export function ContractsPage() {
   usePageTitle('Договоры');
 
-  const { contracts, summary, contractsState, summaryState, summaryError, error, reload } =
-    useQiurkData();
+  const {
+    contracts,
+    summary,
+    contractsState,
+    summaryState,
+    summaryError,
+    error,
+    excludeCis,
+    reload,
+  } = useQiurkData();
   const { filters, patch, reset, params, setParams } = useContractsFilters();
+
+  const baseContracts = useMemo(
+    () => (excludeCis ? excludeCisObjects(contracts) : contracts),
+    [contracts, excludeCis],
+  );
 
   const [search, setSearch] = useState(filters.search);
   const [searchTerm, setSearchTerm] = useState(filters.search);
@@ -83,11 +101,22 @@ export function ContractsPage() {
     if (searchTerm !== filters.search) patch({ search: searchTerm });
   }, [searchTerm, filters.search, patch]);
 
-  const { object, contractor, status } = filters;
+  const { objects, contractors, works, status, dateFrom, dateTo, costFrom, costTo } = filters;
 
   const filtered = useMemo(
-    () => filterContracts(contracts, { search: searchTerm, object, contractor, status }),
-    [contracts, searchTerm, object, contractor, status],
+    () =>
+      filterContracts(baseContracts, {
+        search: searchTerm,
+        objects,
+        contractors,
+        works,
+        status,
+        dateFrom,
+        dateTo,
+        costFrom,
+        costTo,
+      }),
+    [baseContracts, searchTerm, objects, contractors, works, status, dateFrom, dateTo, costFrom, costTo],
   );
 
   const kpi = useMemo(
@@ -95,23 +124,65 @@ export function ContractsPage() {
     [filtered, summary],
   );
 
+  const tableStats = useMemo(() => summarizeTableRows(filtered), [filtered]);
+
+  const pricedContracts = useMemo(() => baseContracts.filter(isPricedContract), [baseContracts]);
+
   const statusBase = useMemo(
-    () => filterContracts(contracts, { search: searchTerm, object, contractor, status: 'all' }),
-    [contracts, searchTerm, object, contractor],
+    () =>
+      filterContracts(baseContracts, {
+        search: searchTerm,
+        objects,
+        contractors,
+        works,
+        status: 'all',
+        dateFrom,
+        dateTo,
+        costFrom,
+        costTo,
+      }),
+    [
+      baseContracts,
+      searchTerm,
+      objects,
+      contractors,
+      works,
+      dateFrom,
+      dateTo,
+      costFrom,
+      costTo,
+    ],
   );
   const statusCounts = useMemo(() => countByStatus(statusBase), [statusBase]);
 
-  const objectOptions = useMemo(() => uniqueValues(contracts, 'object'), [contracts]);
-  const contractorOptions = useMemo(() => uniqueValues(contracts, 'contractor'), [contracts]);
+  const objectOptions = useMemo(() => uniqueValues(pricedContracts, 'object'), [pricedContracts]);
+  const contractorOptions = useMemo(
+    () => uniqueValues(pricedContracts, 'contractor'),
+    [pricedContracts],
+  );
+  const workOptions = useMemo(() => uniqueValues(pricedContracts, 'work'), [pricedContracts]);
+
+  const closedByIdA = useMemo(() => {
+    const map = new Map<number, number>();
+    if (!summary) return map;
+    for (const [id, aggregate] of Object.entries(summary.contracts)) {
+      map.set(Number(id), (aggregate.k?.[1] ?? 0) + (aggregate.u?.[1] ?? 0));
+    }
+    return map;
+  }, [summary]);
 
   const selectedIdA = parseId(params.get('contract'));
   const selectedIdH = parseId(params.get('row'));
+  const selectedObject = params.get('objectCard');
+  const selectedContractor = params.get('contractorCard');
 
   const openContract = useCallback(
     (idA: number, idH: number) => {
       // push, а не replace: кнопка «Назад» должна закрывать карточку.
       setParams((previous) => {
         const updated = new URLSearchParams(previous);
+        updated.delete('objectCard');
+        updated.delete('contractorCard');
         updated.set('contract', String(idA));
         updated.set('row', String(idH));
         return updated;
@@ -119,6 +190,56 @@ export function ContractsPage() {
     },
     [setParams],
   );
+
+  const openObject = useCallback(
+    (value: string) => {
+      setParams((previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('contract');
+        updated.delete('row');
+        updated.delete('contractorCard');
+        updated.set('objectCard', value);
+        return updated;
+      });
+    },
+    [setParams],
+  );
+
+  const closeObject = useCallback(() => {
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('objectCard');
+        return updated;
+      },
+      { replace: true },
+    );
+  }, [setParams]);
+
+  const openContractor = useCallback(
+    (value: string) => {
+      setParams((previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('contract');
+        updated.delete('row');
+        updated.delete('objectCard');
+        updated.set('contractorCard', value);
+        return updated;
+      });
+    },
+    [setParams],
+  );
+
+  const closeContractor = useCallback(() => {
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('contractorCard');
+        return updated;
+      },
+      { replace: true },
+    );
+  }, [setParams]);
 
   const closeContract = useCallback(() => {
     setParams(
@@ -158,12 +279,12 @@ export function ContractsPage() {
       <PageHeader
         eyebrow="Реестр"
         title="Договоры"
-        description="Все строки выгрузки с фильтрами по объекту, подрядчику и статусу. Клик по строке открывает карточку договора с КС2, УПД и оплатами."
+        description="Все строки выгрузки с фильтрами по объекту, подрядчику и статусу. Клик по объекту или подрядчику сортирует таблицу, по строке — открывает карточку договора с КС2, УПД и оплатами."
         actions={
           <Badge tone="accent" className="h-7 gap-1.5 px-3 text-[12px]">
             <Database size={13} />
-            {formatNumber(contracts.length)}{' '}
-            {plural(contracts.length, 'строка', 'строки', 'строк')}
+            {formatNumber(pricedContracts.length)}{' '}
+            {plural(pricedContracts.length, 'строка', 'строки', 'строк')}
           </Badge>
         }
       />
@@ -189,21 +310,47 @@ export function ContractsPage() {
           onSearchChange={setSearch}
           objectOptions={objectOptions}
           contractorOptions={contractorOptions}
+          workOptions={workOptions}
           statusCounts={statusCounts}
           resultCount={filtered.length}
-          totalCount={contracts.length}
+          totalCount={pricedContracts.length}
           onPatch={patch}
           onReset={reset}
         />
+        <TableStats stats={tableStats} />
         <ContractsTable
           rows={filtered}
-          total={contracts.length}
+          total={pricedContracts.length}
+          closedByIdA={closedByIdA}
           selectedRowId={selectedIdH ?? undefined}
           onOpen={openContract}
+          onOpenObject={openObject}
+          onOpenContractor={openContractor}
         />
       </Card>
 
-      <ContractDrawer idA={selectedIdA} idH={selectedIdH} onClose={closeContract} />
+      <ContractDrawer
+        key={selectedIdA !== null ? `${selectedIdA}-${selectedIdH ?? ''}` : 'none'}
+        idA={selectedIdA}
+        idH={selectedIdH}
+        onClose={closeContract}
+        onOpenObject={openObject}
+        onOpenContractor={openContractor}
+      />
+      <EntityDrawer
+        key={selectedObject ?? 'none'}
+        kind="object"
+        name={selectedObject}
+        onClose={closeObject}
+        onOpenContract={openContract}
+      />
+      <EntityDrawer
+        key={selectedContractor ?? 'none'}
+        kind="contractor"
+        name={selectedContractor}
+        onClose={closeContractor}
+        onOpenContract={openContract}
+      />
     </div>
   );
 }

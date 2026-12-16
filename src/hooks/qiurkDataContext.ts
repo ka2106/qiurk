@@ -16,6 +16,8 @@ export interface QiurkDataValue {
   error: string | null;
   summaryError: string | null;
   relatedError: string | null;
+  excludeCis: boolean;
+  toggleExcludeCis: () => void;
   reload: () => void;
   ensureRelated: () => Promise<void>;
 }

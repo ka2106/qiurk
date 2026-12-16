@@ -66,6 +66,7 @@ export function normalizeContracts(payload: unknown): DogovorRow[] {
       work: asString(raw.work),
       contractor: asString(raw.contractor),
       contract: asString(raw.contract),
+      contractUrl: asString(raw.contractUrl),
       date: asString(raw.date),
       cost: asNumber(raw.cost),
       report: asString(raw.report),
@@ -103,6 +104,7 @@ export function normalizeKs2(payload: unknown): Ks2Row[] {
       sumKs: asNumber(raw.sumKs),
       idStatus: asString(raw.idStatus),
       payment: asString(raw.payment),
+      linkUrl: asString(raw.linkUrl),
       status: asString(raw.status),
     });
   }

@@ -5,8 +5,10 @@ import {
   filterContracts,
   monthlyPayments,
   summarizeKs2Statuses,
+  summarizeTableRows,
   topCategories,
   uniqueValues,
+  type ContractFilters,
 } from '../src/data/selectors';
 import type { DogovorRow, RelatedData } from '../src/types/qiurk';
 
@@ -18,6 +20,7 @@ function makeRow(overrides: Partial<DogovorRow>): DogovorRow {
     work: 'Работы',
     contractor: 'ООО Альфа',
     contract: 'Д-1',
+    contractUrl: '',
     date: '2024-01-01',
     cost: 100,
     report: '',
@@ -33,14 +36,27 @@ const rows: DogovorRow[] = [
   makeRow({ idA: 2, idH: 2, object: 'Омск', contractor: 'ООО Бета', cost: 200, paid: 100 }),
   makeRow({ idA: 3, idH: 3, contract: 'Д-3', cost: 50, paid: 10, statusA: 'переподписан' }),
   makeRow({ idA: 4, idH: 4, contract: 'Д-4', cost: 10, paid: 0, statusA: 'расторгнут' }),
+  makeRow({ idA: 5, idH: 5, contract: 'Д-5', object: 'Томск', cost: 0, paid: 0 }),
 ];
+
+const baseFilters: ContractFilters = {
+  search: '',
+  objects: [],
+  contractors: [],
+  works: [],
+  status: 'active',
+  dateFrom: '',
+  dateTo: '',
+  costFrom: '',
+  costTo: '',
+};
 
 const related: RelatedData = {
   ks2: [
-    { idA: 1, idH: 1, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '1', dateKs: '2024-01-01', sumKs: 30, idStatus: '', payment: '', status: 'Оплачено' },
-    { idA: 1, idH: 2, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '2', dateKs: '2024-02-01', sumKs: 20, idStatus: '', payment: '', status: 'В работе' },
-    { idA: 2, idH: 3, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '3', dateKs: '2024-03-01', sumKs: 50, idStatus: '', payment: '', status: 'Ожидаем КС' },
-    { idA: 9, idH: 9, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '4', dateKs: '2024-03-01', sumKs: 999, idStatus: '', payment: '', status: 'Оплачено' },
+    { idA: 1, idH: 1, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '1', dateKs: '2024-01-01', sumKs: 30, idStatus: '', payment: '', linkUrl: '', status: 'Оплачено' },
+    { idA: 1, idH: 2, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '2', dateKs: '2024-02-01', sumKs: 20, idStatus: '', payment: '', linkUrl: '', status: 'В работе' },
+    { idA: 2, idH: 3, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '3', dateKs: '2024-03-01', sumKs: 50, idStatus: '', payment: '', linkUrl: '', status: 'Ожидаем КС' },
+    { idA: 9, idH: 9, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, ksNum: '4', dateKs: '2024-03-01', sumKs: 999, idStatus: '', payment: '', linkUrl: '', status: 'Оплачено' },
   ],
   upd: [
     { idA: 2, idH: 1, object: '', work: '', contractor: '', contract: '', dateBase: '', cost: null, updNum: '1', dateUpd: '2024-01-01', sumUpd: 25 },
@@ -56,32 +72,64 @@ const related: RelatedData = {
 
 describe('filterContracts', () => {
   it('фильтрует по статусу, объекту, подрядчику и поиску', () => {
-    expect(
-      filterContracts(rows, { search: '', object: '', contractor: '', status: 'active' }).map(
-        (row) => row.idA,
-      ),
-    ).toEqual([1, 2]);
+    expect(filterContracts(rows, baseFilters).map((row) => row.idA)).toEqual([1, 2]);
 
-    expect(
-      filterContracts(rows, { search: 'омск', object: '', contractor: '', status: 'all' }).map(
-        (row) => row.idA,
-      ),
-    ).toEqual([2]);
-
-    expect(
-      filterContracts(rows, { search: 'д-3', object: '', contractor: '', status: 'all' }).map(
-        (row) => row.idA,
-      ),
-    ).toEqual([3]);
+    expect(filterContracts(rows, { ...baseFilters, search: 'омск', status: 'all' }).map((row) => row.idA)).toEqual([2]);
+    expect(filterContracts(rows, { ...baseFilters, search: 'д-3', status: 'all' }).map((row) => row.idA)).toEqual([3]);
 
     expect(
       filterContracts(rows, {
-        search: '',
-        object: 'Минск',
-        contractor: 'ООО Альфа',
-        status: 'active',
+        ...baseFilters,
+        objects: ['Минск'],
+        contractors: ['ООО Альфа'],
       }).map((row) => row.idA),
     ).toEqual([1]);
+
+    expect(
+      filterContracts(rows, {
+        ...baseFilters,
+        objects: ['Омск', 'Минск'],
+      }).map((row) => row.idA),
+    ).toEqual([1, 2]);
+  });
+
+  it('фильтрует по виду работ, периоду и стоимости', () => {
+    const withDates = [
+      makeRow({ idA: 10, idH: 10, work: 'Монтаж', date: '2024-01-10', cost: 150 }),
+      makeRow({ idA: 11, idH: 11, work: 'Проектирование', date: '2024-03-20', cost: 500 }),
+      makeRow({ idA: 12, idH: 12, work: 'Монтаж', date: 'не дата', cost: 300 }),
+    ];
+
+    expect(
+      filterContracts(withDates, { ...baseFilters, works: ['Монтаж'] }).map((row) => row.idA),
+    ).toEqual([10, 12]);
+
+    expect(
+      filterContracts(withDates, {
+        ...baseFilters,
+        dateFrom: '2024-02-01',
+        dateTo: '2024-04-01',
+      }).map((row) => row.idA),
+    ).toEqual([11]);
+
+    expect(
+      filterContracts(withDates, {
+        ...baseFilters,
+        costFrom: '200',
+        costTo: '400',
+      }).map((row) => row.idA),
+    ).toEqual([12]);
+  });
+});
+
+describe('summarizeTableRows', () => {
+  it('считает договоры, подрядчиков, объекты и виды работ', () => {
+    expect(summarizeTableRows(rows)).toEqual({
+      contracts: 5,
+      contractors: 2,
+      objects: 3,
+      works: 1,
+    });
   });
 });
 
@@ -112,12 +160,11 @@ describe('computeKpi', () => {
     expect(kpi.uniqueContracts).toBe(4);
     expect(kpi.contracted).toBe(2);
     expect(kpi.contractedUnique).toBe(2);
-    expect(kpi.reSigned).toBe(1);
     expect(kpi.terminated).toBe(1);
+    expect(kpi.other).toBe(0);
     expect(kpi.contractedCost).toBe(300);
     expect(kpi.contractedPaid).toBe(140);
     expect(kpi.paidShare).toBeCloseTo(46.67, 1);
-    expect(kpi.reSignedShare).toBe(25);
   });
 
   it('агрегирует связанные документы только по активным id A', () => {
@@ -130,8 +177,9 @@ describe('computeKpi', () => {
     expect(kpi.ks2Awaiting).toBe(1);
     expect(kpi.updCount).toBe(1);
     expect(kpi.updSum).toBe(25);
-    expect(kpi.closureShare).toBeCloseTo(41.67, 1);
-    expect(kpi.remainder).toBe(175);
+    expect(kpi.closedSum).toBe(125);
+    expect(kpi.closureShare).toBeCloseTo(89.29, 1);
+    expect(kpi.remainder).toBe(15);
   });
 });
 

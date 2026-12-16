@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Building2, Layers, Users, Wallet } from 'lucide-react';
 import { ContractorsList } from '../components/analytics/ContractorsList';
 import { Ks2Donut } from '../components/analytics/Ks2Donut';
@@ -11,14 +11,18 @@ import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { StatCard } from '../components/ui/StatCard';
 import {
   computeKpiFromSummary,
+  contractedIds,
   EMPTY_KPI,
   EMPTY_KS2_SUMMARY,
+  monthlyPayments,
   monthlyPaymentsFromSummary,
+  summarizeKs2Statuses,
   summarizeKs2StatusesFromSummary,
   topCategories,
 } from '../data/selectors';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
+import { excludeCisObjects } from '../lib/cis';
 import { formatMoneyCompact, formatNumber } from '../lib/format';
 
 export function AnalyticsPage() {
@@ -27,31 +31,58 @@ export function AnalyticsPage() {
   const {
     contracts,
     summary: dataSummary,
+    related,
     contractsState,
     summaryState,
-    summaryError,
+    relatedState,
+    relatedError,
     error,
+    summaryError,
+    excludeCis,
+    ensureRelated,
     reload,
   } = useQiurkData();
 
+  const baseContracts = useMemo(
+    () => (excludeCis ? excludeCisObjects(contracts) : contracts),
+    [contracts, excludeCis],
+  );
+
+  useEffect(() => {
+    if (excludeCis) void ensureRelated();
+  }, [excludeCis, ensureRelated]);
+
   const kpi = useMemo(
-    () => (dataSummary ? computeKpiFromSummary(contracts, dataSummary) : EMPTY_KPI),
-    [contracts, dataSummary],
+    () => (dataSummary ? computeKpiFromSummary(baseContracts, dataSummary) : EMPTY_KPI),
+    [baseContracts, dataSummary],
   );
-  const monthly = useMemo(
-    () => (dataSummary ? monthlyPaymentsFromSummary(dataSummary) : []),
-    [dataSummary],
+  const monthly = useMemo(() => {
+    if (!dataSummary) return [];
+    if (excludeCis) {
+      return relatedState === 'ready'
+        ? monthlyPayments(contractedIds(baseContracts), related.oplaty)
+        : [];
+    }
+    return monthlyPaymentsFromSummary(dataSummary);
+  }, [dataSummary, excludeCis, relatedState, baseContracts, related.oplaty]);
+  const ks2 = useMemo(() => {
+    if (!dataSummary) return EMPTY_KS2_SUMMARY;
+    if (excludeCis) {
+      return relatedState === 'ready'
+        ? summarizeKs2Statuses(contractedIds(baseContracts), related.ks2)
+        : EMPTY_KS2_SUMMARY;
+    }
+    return summarizeKs2StatusesFromSummary(dataSummary);
+  }, [dataSummary, excludeCis, relatedState, baseContracts, related.ks2]);
+  const objects = useMemo(() => topCategories(baseContracts, 'object', 10), [baseContracts]);
+  const contractors = useMemo(
+    () => topCategories(baseContracts, 'contractor', 8),
+    [baseContracts],
   );
-  const ks2 = useMemo(
-    () => (dataSummary ? summarizeKs2StatusesFromSummary(dataSummary) : EMPTY_KS2_SUMMARY),
-    [dataSummary],
-  );
-  const objects = useMemo(() => topCategories(contracts, 'object', 10), [contracts]);
-  const contractors = useMemo(() => topCategories(contracts, 'contractor', 8), [contracts]);
 
   const averageContract =
     kpi.contractedUnique > 0 ? kpi.contractedCost / kpi.contractedUnique : 0;
-  const loading = summaryState === 'loading';
+  const loading = summaryState === 'loading' || (excludeCis && relatedState !== 'ready');
 
   if (contractsState === 'loading') {
     return (
@@ -103,6 +134,23 @@ export function AnalyticsPage() {
           description={summaryError ?? undefined}
           action={
             <Button size="sm" onClick={reload}>
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (excludeCis && relatedState === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="Аналитика" title="Аналитика" />
+        <ErrorNotice
+          title="Не удалось загрузить связанные данные для фильтра СНГ"
+          description={relatedError ?? undefined}
+          action={
+            <Button size="sm" onClick={() => void ensureRelated()}>
               Повторить
             </Button>
           }

@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
-import { ChartNoAxesCombined, ClipboardList, FileText } from 'lucide-react';
+import { Building2, ChartNoAxesCombined, ClipboardList, FileText, Globe } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { cn } from '../../lib/cn';
+import { CIS_OBJECTS_LABEL } from '../../lib/cis';
 import { formatDate, formatNumber } from '../../lib/format';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { Skeleton } from '../ui/Feedback';
@@ -10,6 +11,7 @@ import { ThemeToggle } from './ThemeToggle';
 
 const NAV_ITEMS = [
   { to: '/contracts', label: 'Договоры', icon: FileText },
+  { to: '/entities', label: 'Карточки', icon: Building2 },
   { to: '/ks2-statuses', label: 'Статусы КС2', icon: ClipboardList },
   { to: '/analytics', label: 'Аналитика', icon: ChartNoAxesCombined },
 ] as const;
@@ -64,7 +66,7 @@ function FooterSummary() {
 }
 
 export function AppShell() {
-  const { meta } = useQiurkData();
+  const { meta, excludeCis, toggleExcludeCis } = useQiurkData();
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -80,7 +82,7 @@ export function AppShell() {
       />
 
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1560px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:px-8">
           <NavLink to="/contracts" className="flex min-w-0 items-center gap-3">
             <LogoMark />
             <span className="min-w-0">
@@ -103,6 +105,25 @@ export function AppShell() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={excludeCis}
+              onClick={toggleExcludeCis}
+              title={
+                excludeCis
+                  ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
+                  : `Исключить из выборок ${CIS_OBJECTS_LABEL}`
+              }
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
+                excludeCis
+                  ? 'border-accent bg-accent-soft text-accent'
+                  : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
+              )}
+            >
+              <Globe size={14} />
+              СНГ
+            </button>
             <DataStamp />
             <ThemeToggle />
           </div>
@@ -125,7 +146,7 @@ export function AppShell() {
 
       <main
         id="main"
-        className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        className="mx-auto w-full max-w-[1760px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
       >
         <Suspense
           fallback={
@@ -141,7 +162,7 @@ export function AppShell() {
       </main>
 
       <footer className="border-t border-line/80">
-        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-muted sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-muted sm:px-6 lg:px-8">
           <FooterSummary />
           <span>
             {meta?.today ? `Выгрузка от ${formatDate(meta.today)}` : 'Источник: локальная выгрузка'}

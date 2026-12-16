@@ -38,10 +38,13 @@ describe('statusKey', () => {
 });
 
 describe('parseStatusGroup', () => {
-  it('принимает известные группы и отбрасывает мусор', () => {
+  it('возвращает выбранную группу, по умолчанию — законтрактованные', () => {
     expect(parseStatusGroup('active')).toBe('active');
+    expect(parseStatusGroup('all')).toBe('all');
     expect(parseStatusGroup('terminated')).toBe('terminated');
-    expect(parseStatusGroup(null)).toBe('all');
-    expect(parseStatusGroup('unknown')).toBe('all');
+    expect(parseStatusGroup('other')).toBe('other');
+    expect(parseStatusGroup('re-signed')).toBe('re-signed');
+    expect(parseStatusGroup(null)).toBe('active');
+    expect(parseStatusGroup('unknown')).toBe('active');
   });
 });

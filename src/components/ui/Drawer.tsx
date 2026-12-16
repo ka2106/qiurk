@@ -79,7 +79,7 @@ export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex h-full w-full max-w-[820px] animate-drawer-in flex-col border-l border-line bg-surface shadow-pop"
+        className="relative flex h-full w-full max-w-[900px] animate-drawer-in flex-col border-l border-line bg-surface shadow-pop"
       >
         <header className="flex items-start gap-3 border-b border-line px-4 py-4 sm:px-6">
           <div className="min-w-0 flex-1">

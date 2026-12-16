@@ -19,7 +19,15 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
         <span className="text-[11px] text-muted">по текущей выборке</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        <StatCard
+          label="Договоров"
+          value={formatNumber(kpi.contractedUnique)}
+          hint="законтрактованные, стоимость > 0"
+          icon={FileText}
+          tone="neutral"
+          loading={loading}
+        />
         <StatCard
           label="Сумма договоров"
           value={formatMoneyCompact(kpi.contractedCost)}
@@ -39,28 +47,21 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           loading={loading}
         />
         <StatCard
-          label="Остаток к закрытию"
-          value={formatMoneyCompact(kpi.remainder)}
-          valueTitle={formatMoney(kpi.remainder)}
-          hint="договоры − (КС2 + УПД)"
-          icon={CircleDollarSign}
-          tone={kpi.remainder < 0 ? 'danger' : 'warning'}
-          loading={loading}
-        />
-        <StatCard
-          label="Закрытие актами"
-          value={formatPercent(kpi.closureShare)}
-          hint="(КС2 + УПД) / договоры"
+          label="Закрыто"
+          value={formatMoneyCompact(kpi.closedSum)}
+          valueTitle={formatMoney(kpi.closedSum)}
+          hint={`${formatPercent(kpi.closureShare)} от оплат (КС2 + УПД)`}
           icon={PieChart}
           tone={kpi.closureShare >= 100 ? 'success' : 'accent'}
           loading={loading}
         />
         <StatCard
-          label="Договоров в выборке"
-          value={formatNumber(kpi.totalRows)}
-          hint={`${formatNumber(kpi.uniqueContracts)} уникальных id A · переподписано ${formatPercent(kpi.reSignedShare)}`}
-          icon={FileText}
-          tone="neutral"
+          label="Остаток к закрытию"
+          value={formatMoneyCompact(kpi.remainder)}
+          valueTitle={formatMoney(kpi.remainder)}
+          hint="оплачено − (КС2 + УПД)"
+          icon={CircleDollarSign}
+          tone={kpi.remainder < 0 ? 'danger' : 'warning'}
           loading={loading}
         />
       </div>

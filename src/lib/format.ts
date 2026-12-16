@@ -29,11 +29,11 @@ export function formatNumber(value: number | null | undefined): string {
 }
 
 export function formatMoney(value: number | null | undefined): string {
-  return isFiniteNumber(value) ? `${integerFormat.format(value)} ₽` : '—';
+  return isFiniteNumber(value) ? `${integerFormat.format(value)}\u00A0₽` : '—';
 }
 
 export function formatMoneyCompact(value: number | null | undefined): string {
-  return isFiniteNumber(value) ? `${compactFormat.format(value)} ₽` : '—';
+  return isFiniteNumber(value) ? `${compactFormat.format(value)}\u00A0₽` : '—';
 }
 
 export function formatPercent(value: number | null | undefined): string {

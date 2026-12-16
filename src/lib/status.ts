@@ -1,12 +1,13 @@
 export type StatusGroup = 'all' | 'active' | 're-signed' | 'terminated' | 'other';
 
+export type FilterStatusGroup = Exclude<StatusGroup, 'all' | 're-signed'>;
+
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
 
-export const STATUS_GROUPS: ReadonlyArray<{ value: Exclude<StatusGroup, 'all'>; label: string }> = [
-  { value: 'active', label: 'Законтрактован' },
-  { value: 're-signed', label: 'Переподписан' },
-  { value: 'terminated', label: 'Расторгнут' },
-  { value: 'other', label: 'Прочее' },
+export const STATUS_GROUPS: ReadonlyArray<{ value: FilterStatusGroup; label: string }> = [
+  { value: 'active', label: 'Законтрактованные' },
+  { value: 'terminated', label: 'Расторгнутые' },
+  { value: 'other', label: 'Прочие' },
 ];
 
 export const EMPTY_STATUS_LABEL = 'Без статуса';
@@ -60,9 +61,15 @@ export function statusLabel(value: string | null | undefined): string {
 }
 
 export function parseStatusGroup(value: string | null): StatusGroup {
-  if (value === 'active' || value === 're-signed' || value === 'terminated' || value === 'other') {
+  if (
+    value === 'all' ||
+    value === 'active' ||
+    value === 're-signed' ||
+    value === 'terminated' ||
+    value === 'other'
+  ) {
     return value;
   }
 
-  return 'all';
+  return 'active';
 }

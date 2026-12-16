@@ -8,14 +8,21 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
 export const controlClass =
-  'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none transition placeholder:text-muted/70 hover:border-line-strong focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60';
+  'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink shadow-[0_1px_2px_rgb(13_20_36_/_3%)] outline-none transition-all duration-150 placeholder:text-muted/70 hover:border-line-strong focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60';
 
 export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   icon?: ReactNode;
+  trailing?: ReactNode;
   wrapperClassName?: string;
 }
 
-export function TextInput({ className, wrapperClassName, icon, ...props }: TextInputProps) {
+export function TextInput({
+  className,
+  wrapperClassName,
+  icon,
+  trailing,
+  ...props
+}: TextInputProps) {
   return (
     <div className={cn('relative', wrapperClassName)}>
       {icon ? (
@@ -23,7 +30,13 @@ export function TextInput({ className, wrapperClassName, icon, ...props }: TextI
           {icon}
         </span>
       ) : null}
-      <input className={cn(controlClass, icon ? 'pl-9' : null, className)} {...props} />
+      <input
+        className={cn(controlClass, icon ? 'pl-9' : null, trailing ? 'pr-9' : null, className)}
+        {...props}
+      />
+      {trailing ? (
+        <span className="absolute right-2 top-1/2 -translate-y-1/2">{trailing}</span>
+      ) : null}
     </div>
   );
 }

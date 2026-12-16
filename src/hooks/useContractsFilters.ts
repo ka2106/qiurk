@@ -8,9 +8,14 @@ export function useContractsFilters() {
 
   const filters: ContractFilters = {
     search: params.get('q') ?? '',
-    object: params.get('object') ?? '',
-    contractor: params.get('contractor') ?? '',
+    objects: params.getAll('object').filter(Boolean),
+    contractors: params.getAll('contractor').filter(Boolean),
+    works: params.getAll('work').filter(Boolean),
     status: parseStatusGroup(params.get('status')),
+    dateFrom: params.get('dateFrom') ?? '',
+    dateTo: params.get('dateTo') ?? '',
+    costFrom: params.get('costFrom') ?? '',
+    costTo: params.get('costTo') ?? '',
   };
 
   const patch = useCallback(
@@ -23,16 +28,36 @@ export function useContractsFilters() {
             if (next.search) updated.set('q', next.search);
             else updated.delete('q');
           }
-          if (next.object !== undefined) {
-            if (next.object) updated.set('object', next.object);
-            else updated.delete('object');
+          if (next.objects !== undefined) {
+            updated.delete('object');
+            for (const value of next.objects) updated.append('object', value);
           }
-          if (next.contractor !== undefined) {
-            if (next.contractor) updated.set('contractor', next.contractor);
-            else updated.delete('contractor');
+          if (next.contractors !== undefined) {
+            updated.delete('contractor');
+            for (const value of next.contractors) updated.append('contractor', value);
+          }
+          if (next.works !== undefined) {
+            updated.delete('work');
+            for (const value of next.works) updated.append('work', value);
+          }
+          if (next.dateFrom !== undefined) {
+            if (next.dateFrom) updated.set('dateFrom', next.dateFrom);
+            else updated.delete('dateFrom');
+          }
+          if (next.dateTo !== undefined) {
+            if (next.dateTo) updated.set('dateTo', next.dateTo);
+            else updated.delete('dateTo');
+          }
+          if (next.costFrom !== undefined) {
+            if (next.costFrom) updated.set('costFrom', next.costFrom);
+            else updated.delete('costFrom');
+          }
+          if (next.costTo !== undefined) {
+            if (next.costTo) updated.set('costTo', next.costTo);
+            else updated.delete('costTo');
           }
           if (next.status !== undefined) {
-            if (next.status === 'all') updated.delete('status');
+            if (next.status === 'active') updated.delete('status');
             else updated.set('status', next.status);
           }
 
@@ -51,6 +76,11 @@ export function useContractsFilters() {
         updated.delete('q');
         updated.delete('object');
         updated.delete('contractor');
+        updated.delete('work');
+        updated.delete('dateFrom');
+        updated.delete('dateTo');
+        updated.delete('costFrom');
+        updated.delete('costTo');
         updated.delete('status');
         return updated;
       },

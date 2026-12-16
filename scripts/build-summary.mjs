@@ -48,11 +48,21 @@ const ks2 = readRows('ks2.json');
 const upd = readRows('upd.json');
 const oplaty = readRows('oplaty.json');
 
+function hasCost(row) {
+  const cost = asNumber(row.cost);
+  return cost !== null && cost > 0;
+}
+
+const pricedContracts = contracts.filter(hasCost);
 const activeIds = new Set(
-  contracts
+  pricedContracts
     .filter((row) => normalizeStatus(row.statusA) === 'законтрактован')
     .map((row) => asNumber(row.idA))
     .filter((idA) => idA !== null),
+);
+
+const pricedIds = new Set(
+  pricedContracts.map((row) => asNumber(row.idA)).filter((idA) => idA !== null),
 );
 
 const aggregates = new Map();
@@ -68,7 +78,7 @@ function aggregateFor(idA) {
 
 for (const row of ks2) {
   const idA = asNumber(row.idA);
-  if (idA === null || !activeIds.has(idA)) continue;
+  if (idA === null || !pricedIds.has(idA)) continue;
 
   const aggregate = aggregateFor(idA);
   const sum = asNumber(row.sumKs) ?? 0;
@@ -91,7 +101,7 @@ for (const row of ks2) {
 
 for (const row of upd) {
   const idA = asNumber(row.idA);
-  if (idA === null || !activeIds.has(idA)) continue;
+  if (idA === null || !pricedIds.has(idA)) continue;
 
   const aggregate = aggregateFor(idA);
   aggregate.u[0]++;
@@ -100,7 +110,7 @@ for (const row of upd) {
 
 for (const row of oplaty) {
   const idA = asNumber(row.idA);
-  if (idA === null || !activeIds.has(idA)) continue;
+  if (idA === null || !pricedIds.has(idA)) continue;
 
   const aggregate = aggregateFor(idA);
   aggregate.o[0]++;

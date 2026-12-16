@@ -11,16 +11,26 @@ import type { DogovorRow, OplataRow, QiurkSummary, RelatedData } from '../types/
 
 export interface ContractFilters {
   search: string;
-  object: string;
-  contractor: string;
+  objects: string[];
+  contractors: string[];
+  works: string[];
   status: StatusGroup;
+  dateFrom: string;
+  dateTo: string;
+  costFrom: string;
+  costTo: string;
 }
 
 export const EMPTY_FILTERS: ContractFilters = {
   search: '',
-  object: '',
-  contractor: '',
-  status: 'all',
+  objects: [],
+  contractors: [],
+  works: [],
+  status: 'active',
+  dateFrom: '',
+  dateTo: '',
+  costFrom: '',
+  costTo: '',
 };
 
 export interface StatusCounts {
@@ -48,21 +58,79 @@ function searchBlob(row: DogovorRow): string {
   return blob;
 }
 
+export function isPricedContract(row: DogovorRow): boolean {
+  return row.cost !== null && row.cost > 0;
+}
+
+function parseNumberFilter(value: string): number | null {
+  const normalized = value.trim().replace(',', '.');
+  if (!normalized) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export function filterContracts(rows: DogovorRow[], filters: ContractFilters): DogovorRow[] {
   const query = filters.search.trim().toLowerCase();
+  const costFrom = parseNumberFilter(filters.costFrom);
+  const costTo = parseNumberFilter(filters.costTo);
+  const hasDateFilter = Boolean(filters.dateFrom.trim() || filters.dateTo.trim());
 
   return rows.filter((row) => {
-    if (filters.object && row.object !== filters.object) return false;
-    if (filters.contractor && row.contractor !== filters.contractor) return false;
+    if (!isPricedContract(row)) return false;
+    if (filters.objects.length > 0 && !filters.objects.includes(row.object)) return false;
+    if (filters.contractors.length > 0 && !filters.contractors.includes(row.contractor)) return false;
+    if (filters.works.length > 0 && !filters.works.includes(row.work)) return false;
     if (filters.status !== 'all' && statusGroupOf(row.statusA) !== filters.status) return false;
+
+    if (hasDateFilter) {
+      const date = /^\d{4}-\d{2}-\d{2}/.test(row.date) ? row.date.slice(0, 10) : '';
+      if (!date) return false;
+      const from = filters.dateFrom.trim();
+      const to = filters.dateTo.trim();
+      if (from && date < from) return false;
+      if (to && date > to) return false;
+    }
+
+    const cost = row.cost ?? 0;
+    if (costFrom !== null && cost < costFrom) return false;
+    if (costTo !== null && cost > costTo) return false;
+
     if (query && !searchBlob(row).includes(query)) return false;
     return true;
   });
 }
 
+export interface TableRowStats {
+  contracts: number;
+  contractors: number;
+  objects: number;
+  works: number;
+}
+
+export function summarizeTableRows(rows: DogovorRow[]): TableRowStats {
+  const contracts = new Set<number>();
+  const contractors = new Set<string>();
+  const objects = new Set<string>();
+  const works = new Set<string>();
+
+  for (const row of rows) {
+    contracts.add(row.idA);
+    if (row.contractor) contractors.add(row.contractor);
+    if (row.object) objects.add(row.object);
+    if (row.work) works.add(row.work);
+  }
+
+  return {
+    contracts: contracts.size,
+    contractors: contractors.size,
+    objects: objects.size,
+    works: works.size,
+  };
+}
+
 export function countByStatus(rows: DogovorRow[]): StatusCounts {
   const counts: StatusCounts = {
-    total: rows.length,
+    total: 0,
     active: 0,
     're-signed': 0,
     terminated: 0,
@@ -70,16 +138,22 @@ export function countByStatus(rows: DogovorRow[]): StatusCounts {
   };
 
   for (const row of rows) {
+    if (!isPricedContract(row)) continue;
+    counts.total++;
     counts[statusGroupOf(row.statusA)]++;
   }
 
   return counts;
 }
 
-export function uniqueValues(rows: DogovorRow[], key: 'object' | 'contractor'): string[] {
+export function uniqueValues(
+  rows: DogovorRow[],
+  key: 'object' | 'contractor' | 'work',
+): string[] {
   const values = new Set<string>();
 
   for (const row of rows) {
+    if (!isPricedContract(row)) continue;
     if (row[key]) values.add(row[key]);
   }
 
@@ -90,7 +164,7 @@ export function contractedIds(rows: DogovorRow[]): Set<number> {
   const ids = new Set<number>();
 
   for (const row of rows) {
-    if (statusGroupOf(row.statusA) === 'active') ids.add(row.idA);
+    if (isPricedContract(row) && statusGroupOf(row.statusA) === 'active') ids.add(row.idA);
   }
 
   return ids;
@@ -101,10 +175,8 @@ export interface KpiSummary {
   uniqueContracts: number;
   contracted: number;
   contractedUnique: number;
-  reSigned: number;
   terminated: number;
   other: number;
-  reSignedShare: number;
   contractedCost: number;
   contractedPaid: number;
   paidShare: number;
@@ -118,6 +190,7 @@ export interface KpiSummary {
   ks2Cancelled: number;
   updCount: number;
   updSum: number;
+  closedSum: number;
   closureShare: number;
   remainder: number;
   workKinds: number;
@@ -130,10 +203,8 @@ export const EMPTY_KPI: KpiSummary = {
   uniqueContracts: 0,
   contracted: 0,
   contractedUnique: 0,
-  reSigned: 0,
   terminated: 0,
   other: 0,
-  reSignedShare: 0,
   contractedCost: 0,
   contractedPaid: 0,
   paidShare: 0,
@@ -147,6 +218,7 @@ export const EMPTY_KPI: KpiSummary = {
   ks2Cancelled: 0,
   updCount: 0,
   updSum: 0,
+  closedSum: 0,
   closureShare: 0,
   remainder: 0,
   workKinds: 0,
@@ -162,13 +234,13 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
   const contractors = new Set<string>();
 
   let contracted = 0;
-  let reSigned = 0;
   let terminated = 0;
   let other = 0;
   let contractedCost = 0;
   let contractedPaid = 0;
+  const eligibleRows = rows.filter(isPricedContract);
 
-  for (const row of rows) {
+  for (const row of eligibleRows) {
     uniqueIds.add(row.idA);
     const group = statusGroupOf(row.statusA);
 
@@ -180,11 +252,9 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
       if (row.work) works.add(row.work);
       if (row.object) objects.add(row.object);
       if (row.contractor) contractors.add(row.contractor);
-    } else if (group === 're-signed') {
-      reSigned++;
     } else if (group === 'terminated') {
       terminated++;
-    } else {
+    } else if (group === 'other') {
       other++;
     }
   }
@@ -227,7 +297,7 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
     updSum += row.sumUpd ?? 0;
   }
 
-  const totalRows = rows.length;
+  const totalRows = eligibleRows.length;
   const closedSum = ks2Sum + updSum;
 
   return {
@@ -235,10 +305,8 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
     uniqueContracts: uniqueIds.size,
     contracted,
     contractedUnique: activeIds.size,
-    reSigned,
     terminated,
     other,
-    reSignedShare: totalRows > 0 ? (reSigned / totalRows) * 100 : 0,
     contractedCost,
     contractedPaid,
     paidShare: contractedCost > 0 ? (contractedPaid / contractedCost) * 100 : 0,
@@ -252,8 +320,9 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
     ks2Cancelled,
     updCount,
     updSum,
-    closureShare: contractedCost > 0 ? (closedSum / contractedCost) * 100 : 0,
-    remainder: contractedCost - closedSum,
+    closedSum,
+    closureShare: contractedPaid > 0 ? (closedSum / contractedPaid) * 100 : 0,
+    remainder: contractedPaid - closedSum,
     workKinds: works.size,
     objectCount: objects.size,
     contractorCount: contractors.size,
@@ -268,13 +337,13 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
   const contractors = new Set<string>();
 
   let contracted = 0;
-  let reSigned = 0;
   let terminated = 0;
   let other = 0;
   let contractedCost = 0;
   let contractedPaid = 0;
+  const eligibleRows = rows.filter(isPricedContract);
 
-  for (const row of rows) {
+  for (const row of eligibleRows) {
     uniqueIds.add(row.idA);
     const group = statusGroupOf(row.statusA);
 
@@ -286,11 +355,9 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
       if (row.work) works.add(row.work);
       if (row.object) objects.add(row.object);
       if (row.contractor) contractors.add(row.contractor);
-    } else if (group === 're-signed') {
-      reSigned++;
     } else if (group === 'terminated') {
       terminated++;
-    } else {
+    } else if (group === 'other') {
       other++;
     }
   }
@@ -326,7 +393,7 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
     updSum += aggregate.u[1];
   }
 
-  const totalRows = rows.length;
+  const totalRows = eligibleRows.length;
   const closedSum = ks2Sum + updSum;
 
   return {
@@ -334,10 +401,8 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
     uniqueContracts: uniqueIds.size,
     contracted,
     contractedUnique: activeIds.size,
-    reSigned,
     terminated,
     other,
-    reSignedShare: totalRows > 0 ? (reSigned / totalRows) * 100 : 0,
     contractedCost,
     contractedPaid,
     paidShare: contractedCost > 0 ? (contractedPaid / contractedCost) * 100 : 0,
@@ -351,8 +416,9 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
     ks2Cancelled,
     updCount,
     updSum,
-    closureShare: contractedCost > 0 ? (closedSum / contractedCost) * 100 : 0,
-    remainder: contractedCost - closedSum,
+    closedSum,
+    closureShare: contractedPaid > 0 ? (closedSum / contractedPaid) * 100 : 0,
+    remainder: contractedPaid - closedSum,
     workKinds: works.size,
     objectCount: objects.size,
     contractorCount: contractors.size,
@@ -374,6 +440,7 @@ export function topCategories(
   const map = new Map<string, CategoryPoint>();
 
   for (const row of rows) {
+    if (!isPricedContract(row)) continue;
     if (onlyContracted && statusGroupOf(row.statusA) !== 'active') continue;
 
     const name = row[key] || 'Без названия';
@@ -384,6 +451,57 @@ export function topCategories(
   }
 
   return [...map.values()].sort((a, b) => b.value - a.value).slice(0, limit);
+}
+
+export interface EntitySummaryRow {
+  name: string;
+  contracts: number;
+  cost: number;
+  paid: number;
+  closedSum: number;
+  paidShare: number;
+  closureShare: number;
+  remainder: number;
+}
+
+export function aggregateByEntity(
+  rows: DogovorRow[],
+  key: 'object' | 'contractor',
+  summary: QiurkSummary,
+): EntitySummaryRow[] {
+  const groups = new Map<string, { name: string; ids: Set<number>; cost: number; paid: number }>();
+
+  for (const row of rows) {
+    if (!isPricedContract(row) || statusGroupOf(row.statusA) !== 'active') continue;
+
+    const name = (row[key] || 'Без названия').trim() || 'Без названия';
+    const group = groups.get(name) ?? { name, ids: new Set<number>(), cost: 0, paid: 0 };
+    group.cost += row.cost ?? 0;
+    group.paid += row.paid ?? 0;
+    group.ids.add(row.idA);
+    groups.set(name, group);
+  }
+
+  return [...groups.values()]
+    .map((group) => {
+      let closedSum = 0;
+      for (const idA of group.ids) {
+        const aggregate = summary.contracts[String(idA)];
+        if (aggregate) closedSum += (aggregate.k?.[1] ?? 0) + (aggregate.u?.[1] ?? 0);
+      }
+
+      return {
+        name: group.name,
+        contracts: group.ids.size,
+        cost: group.cost,
+        paid: group.paid,
+        closedSum,
+        paidShare: group.cost > 0 ? (group.paid / group.cost) * 100 : 0,
+        closureShare: group.paid > 0 ? (closedSum / group.paid) * 100 : 0,
+        remainder: group.paid - closedSum,
+      };
+    })
+    .sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name, 'ru'));
 }
 
 export interface MonthlyPoint {

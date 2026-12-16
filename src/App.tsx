@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from './components/layout/AppShell';
 import { QiurkDataProvider } from './hooks/QiurkDataProvider';
 import { ContractsPage } from './pages/ContractsPage';
+import { EntitiesPage } from './pages/EntitiesPage';
 import { Ks2StatusesPage } from './pages/Ks2StatusesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RouteErrorPage } from './pages/RouteErrorPage';
@@ -23,6 +24,7 @@ const router = createBrowserRouter(
       children: [
         { index: true, element: <Navigate to="/contracts" replace /> },
         { path: 'contracts', element: <ContractsPage /> },
+        { path: 'entities', element: <EntitiesPage /> },
         { path: 'ks2-statuses', element: <Ks2StatusesPage /> },
         { path: 'analytics', element: <AnalyticsPage /> },
         { path: '*', element: <NotFoundPage /> },

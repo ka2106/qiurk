@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -11,13 +11,12 @@ import {
   useTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { DogovorRow } from '../../types/qiurk';
 import { cn } from '../../lib/cn';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
-import { statusLabel, statusTone } from '../../lib/status';
-import { Badge } from '../ui/Badge';
+import { extractLinks, stripLinks } from '../../lib/links';
 import { EmptyState } from '../ui/Feedback';
 
 const features = tableFeatures({
@@ -30,146 +29,332 @@ const features = tableFeatures({
   },
 });
 
-const columnHelper = createColumnHelper<typeof features, DogovorRow>();
+type ContractTableRow = DogovorRow & { closed: number; toClose: number };
 
-const numericColumns = new Set(['cost', 'paid']);
+const columnHelper = createColumnHelper<typeof features, ContractTableRow>();
 
-const columns = columnHelper.columns([
-  columnHelper.accessor('idA', {
-    header: 'ID A',
-    sortFn: 'basic',
-    sortDescFirst: false,
-    cell: (info) => (
-      <span className="font-mono text-[11px] tabular-nums text-muted">{info.getValue()}</span>
-    ),
-  }),
-  columnHelper.accessor('object', {
-    header: 'Объект',
-    cell: (info) => (
-      <div className="truncate font-medium text-ink" title={info.getValue()}>
-        {info.getValue() || '—'}
-      </div>
-    ),
-  }),
-  columnHelper.accessor('work', {
-    header: 'Работа',
-    cell: (info) => (
-      <div className="truncate text-ink-soft" title={info.getValue()}>
-        {info.getValue() || '—'}
-      </div>
-    ),
-  }),
-  columnHelper.accessor('contractor', {
-    header: 'Подрядчик',
-    cell: (info) => (
-      <div className="truncate text-ink-soft" title={info.getValue()}>
-        {info.getValue() || '—'}
-      </div>
-    ),
-  }),
-  columnHelper.accessor('contract', {
-    header: 'Договор',
-    cell: (info) => (
-      <div className="truncate" title={info.getValue()}>
-        {info.getValue() || '—'}
-      </div>
-    ),
-  }),
-  columnHelper.accessor('date', {
-    header: 'Дата',
-    sortFn: 'datetime',
-    sortDescFirst: true,
-    cell: (info) => <span className="whitespace-nowrap">{formatDate(info.getValue())}</span>,
-  }),
-  columnHelper.accessor('cost', {
-    header: 'Стоимость',
-    sortFn: 'basic',
-    sortDescFirst: true,
-    cell: (info) => (
-      <span className="font-medium tabular-nums text-ink">{formatMoney(info.getValue())}</span>
-    ),
-  }),
-  columnHelper.accessor('paid', {
-    header: 'Оплачено',
-    sortFn: 'basic',
-    sortDescFirst: true,
-    cell: (info) => {
-      const paid = info.getValue();
-      const cost = info.row.original.cost;
-      const overspent = paid !== null && cost !== null && paid > cost;
+const numericColumns = new Set(['cost', 'paid', 'closed', 'toClose']);
 
-      return (
-        <span
-          className={cn('tabular-nums', overspent ? 'font-medium text-warning' : 'text-ink-soft')}
-          title={overspent ? 'Оплачено больше стоимости договора' : undefined}
-        >
-          {formatMoney(paid)}
+function createColumns(
+  onSortColumn: (columnId: 'object' | 'contractor') => void,
+  onOpen: (idA: number, idH: number) => void,
+  onOpenObject: (value: string) => void,
+  onOpenContractor: (value: string) => void,
+) {
+  return columnHelper.columns([
+    columnHelper.accessor('idA', {
+      header: 'ID A',
+      sortFn: 'basic',
+      sortDescFirst: false,
+      cell: (info) => (
+        <span className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted">
+          {info.getValue()}
         </span>
-      );
-    },
-  }),
-  columnHelper.accessor('statusWork', {
-    header: 'Статус работ',
-    cell: (info) => (
-      <span className="block truncate text-[12px] text-muted" title={info.getValue()}>
-        {info.getValue() || '—'}
-      </span>
-    ),
-  }),
-  columnHelper.accessor('statusA', {
-    header: 'Статус А',
-    cell: (info) => {
-      const value = info.getValue();
-      return <Badge tone={statusTone(value)}>{statusLabel(value)}</Badge>;
-    },
-  }),
-  columnHelper.display({
-    id: 'open',
-    header: '',
-    cell: () => (
-      <ChevronRight
-        size={15}
-        className="mx-auto text-muted transition-transform group-hover:translate-x-0.5"
-      />
-    ),
-  }),
-]);
+      ),
+    }),
+    columnHelper.accessor('object', {
+      header: 'Объект',
+      cell: (info) => {
+        const value = info.getValue();
+        if (!value) return <span className="text-muted">—</span>;
+        return (
+          <div className="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              title={`Сортировать по объекту: ${value}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSortColumn('object');
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="min-w-0 flex-1 truncate text-left text-[12px] font-semibold text-ink transition-colors hover:text-accent"
+            >
+              {value}
+            </button>
+            <button
+              type="button"
+              aria-label={`Открыть карточку объекта: ${value}`}
+              title="Карточка объекта"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenObject(value);
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <MapPin size={13} />
+            </button>
+          </div>
+        );
+      },
+    }),
+    columnHelper.accessor('work', {
+      header: 'Работа',
+      cell: (info) => (
+        <div className="truncate text-[12px] leading-5 text-ink-soft" title={info.getValue()}>
+          {info.getValue() || '—'}
+        </div>
+      ),
+    }),
+    columnHelper.accessor('contractor', {
+      header: 'Подрядчик',
+      cell: (info) => {
+        const value = info.getValue();
+        if (!value) return <span className="text-muted">—</span>;
+        return (
+          <div className="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              title={`Сортировать по подрядчику: ${value}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSortColumn('contractor');
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="min-w-0 flex-1 truncate text-left text-[12px] leading-5 text-ink-soft transition-colors hover:text-accent"
+            >
+              {value}
+            </button>
+            <button
+              type="button"
+              aria-label={`Открыть карточку подрядчика: ${value}`}
+              title="Карточка подрядчика"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenContractor(value);
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <Building2 size={13} />
+            </button>
+          </div>
+        );
+      },
+    }),
+    columnHelper.accessor('contract', {
+      header: 'Договор',
+      cell: (info) => {
+        const value = info.getValue();
+        const url = info.row.original.contractUrl;
+        if (url) {
+          const label = stripLinks(value) || value || url;
+          return (
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={label}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="block truncate text-[12px] font-medium text-accent underline decoration-accent/35 underline-offset-2 transition-colors hover:text-accent-hover hover:decoration-accent"
+            >
+              {label}
+            </a>
+          );
+        }
+        if (!value) return <span className="text-muted">—</span>;
+
+        const links = extractLinks(value);
+        if (links.length === 0) {
+          return (
+            <div className="truncate text-[12px] text-ink-soft" title={value}>
+              {value}
+            </div>
+          );
+        }
+
+        const text = stripLinks(value);
+
+        return (
+          <div className="min-w-0" title={value}>
+            {text ? <div className="truncate text-[12px] text-ink-soft">{text}</div> : null}
+            <div className="flex flex-wrap gap-x-2">
+              {links.map((url, index) => (
+                <a
+                  key={`${url}-${index}`}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={url}
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                  className="text-[11px] font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                >
+                  Ссылка{links.length > 1 ? ` ${index + 1}` : ''}
+                </a>
+              ))}
+            </div>
+          </div>
+        );
+      },
+    }),
+    columnHelper.accessor('date', {
+      header: 'Дата',
+      sortFn: 'datetime',
+      sortDescFirst: true,
+      cell: (info) => (
+        <span className="whitespace-nowrap text-[12px] tabular-nums text-ink-soft">
+          {formatDate(info.getValue())}
+        </span>
+      ),
+    }),
+    columnHelper.accessor('cost', {
+      header: 'Стоимость',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      cell: (info) => (
+        <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums text-ink">
+          {formatMoney(info.getValue())}
+        </span>
+      ),
+    }),
+    columnHelper.accessor('paid', {
+      header: 'Оплачено',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      cell: (info) => {
+        const paid = info.getValue();
+        const cost = info.row.original.cost;
+        const overspent = paid !== null && cost !== null && paid > cost;
+
+        return (
+          <span
+            className={cn(
+              'whitespace-nowrap text-[12px] tabular-nums',
+              overspent ? 'font-semibold text-warning' : 'text-ink-soft',
+            )}
+            title={overspent ? 'Оплачено больше стоимости договора' : undefined}
+          >
+            {formatMoney(paid)}
+          </span>
+        );
+      },
+    }),
+    columnHelper.accessor('closed', {
+      header: 'Закрыто',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      cell: (info) => (
+        <span className="whitespace-nowrap text-[12px] tabular-nums text-ink-soft">
+          {formatMoney(info.getValue())}
+        </span>
+      ),
+    }),
+    columnHelper.accessor('toClose', {
+      header: 'К закрытию',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      cell: (info) => {
+        const value = info.getValue();
+        return (
+          <span
+            className={cn(
+              'whitespace-nowrap text-[12px] tabular-nums',
+              value < 0 ? 'font-semibold text-warning' : 'text-ink-soft',
+            )}
+            title={value < 0 ? 'Закрыто больше, чем оплачено' : undefined}
+          >
+            {formatMoney(value)}
+          </span>
+        );
+      },
+    }),
+    columnHelper.display({
+      id: 'open',
+      header: '',
+      cell: (info) => {
+        const row = info.row.original;
+        return (
+          <button
+            type="button"
+            aria-label={`Открыть договор ${row.contract || row.idA}`}
+            title="Открыть карточку договора"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(row.idA, row.idH);
+            }}
+            className="mx-auto grid size-7 place-items-center rounded-full text-muted transition-all duration-150 hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <ChevronRight
+              size={15}
+              className="transition-transform duration-150 group-hover:translate-x-0.5"
+            />
+          </button>
+        );
+      },
+    }),
+  ]);
+}
 
 const COLUMN_WIDTHS: Record<string, number> = {
-  idA: 96,
-  object: 132,
-  work: 232,
-  contractor: 200,
-  contract: 232,
-  date: 104,
-  cost: 142,
-  paid: 142,
-  statusWork: 156,
-  statusA: 176,
-  open: 40,
+  idA: 72,
+  object: 116,
+  work: 136,
+  contractor: 156,
+  contract: 170,
+  date: 82,
+  cost: 128,
+  paid: 128,
+  closed: 128,
+  toClose: 128,
+  open: 32,
 };
 
-const ROW_HEIGHT = 48;
+const ROW_HEIGHT = 54;
 
 function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
-  if (direction === 'asc') return <ArrowUp size={12} />;
-  if (direction === 'desc') return <ArrowDown size={12} />;
-  return <ArrowUpDown size={12} className="opacity-30" />;
+  if (direction === 'asc') return <ChevronUp size={14} className="shrink-0" />;
+  if (direction === 'desc') return <ChevronDown size={14} className="shrink-0" />;
+  return null;
 }
 
 export interface ContractsTableProps {
   rows: DogovorRow[];
   total: number;
+  closedByIdA: ReadonlyMap<number, number>;
   selectedRowId?: number;
   onOpen: (idA: number, idH: number) => void;
+  onOpenObject: (value: string) => void;
+  onOpenContractor: (value: string) => void;
 }
 
-export function ContractsTable({ rows, total, selectedRowId, onOpen }: ContractsTableProps) {
+export function ContractsTable({
+  rows,
+  total,
+  closedByIdA,
+  selectedRowId,
+  onOpen,
+  onOpenObject,
+  onOpenContractor,
+}: ContractsTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sorting, setSorting] = useState<SortingState>([{ id: 'date', desc: true }]);
 
+  const handleSortColumn = useCallback((columnId: 'object' | 'contractor') => {
+    setSorting((previous) => {
+      const current = previous[0];
+      if (current?.id === columnId) return [{ id: columnId, desc: !current.desc }];
+      return [{ id: columnId, desc: false }];
+    });
+  }, []);
+
+  const columns = useMemo(
+    () => createColumns(handleSortColumn, onOpen, onOpenObject, onOpenContractor),
+    [handleSortColumn, onOpen, onOpenObject, onOpenContractor],
+  );
+
+  const tableData = useMemo<ContractTableRow[]>(
+    () =>
+      rows.map((row) => {
+        const closed = closedByIdA.get(row.idA) ?? 0;
+        return { ...row, closed, toClose: (row.paid ?? 0) - closed };
+      }),
+    [rows, closedByIdA],
+  );
+
   const table = useTable({
-    data: rows,
+    data: tableData,
     columns,
     features,
     state: { sorting },
@@ -184,7 +369,7 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
     count: tableRows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
+    overscan: 14,
   });
 
   const virtualRows = virtualizer.getVirtualItems();
@@ -204,9 +389,9 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
           role="region"
           aria-label="Реестр договоров"
           tabIndex={0}
-          className="h-[min(66vh,720px)] min-h-[380px] overflow-auto overscroll-contain"
+          className="table-scroll h-[min(68vh,760px)] min-h-[420px] overflow-auto overscroll-contain bg-surface outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30"
         >
-          <table className="w-full min-w-[1652px] table-fixed border-separate border-spacing-0">
+          <table className="w-full min-w-[1276px] table-fixed border-separate border-spacing-0">
             <caption className="sr-only">Реестр договоров</caption>
             <colgroup>
               {headerGroup?.headers.map((header) => (
@@ -234,7 +419,8 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
                               : 'none'
                       }
                       className={cn(
-                        'sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2.5 backdrop-blur',
+                        'sticky top-0 z-20 h-11 border-b border-line bg-surface/95 px-2.5 backdrop-blur-md',
+                        'shadow-[0_8px_16px_-16px_rgb(13_20_36_/_30%)]',
                         numeric && 'text-right',
                       )}
                     >
@@ -243,15 +429,16 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
                           className={cn(
-                            'flex w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted transition-colors hover:text-ink',
+                            'group/th flex h-11 w-full items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] transition-colors',
                             numeric && 'justify-end',
+                            sorted ? 'text-accent' : 'text-muted hover:text-ink',
                           )}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           <SortIcon direction={sorted} />
                         </button>
                       ) : (
-                        <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                        <span className="block text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
                           {flexRender(header.column.columnDef.header, header.getContext())}
                         </span>
                       )}
@@ -263,7 +450,11 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
             <tbody>
               {paddingTop > 0 ? (
                 <tr aria-hidden>
-                  <td colSpan={headerGroup?.headers.length ?? 1} className="h-0 p-0" style={{ height: paddingTop }} />
+                  <td
+                    colSpan={headerGroup?.headers.length ?? 1}
+                    className="h-0 p-0"
+                    style={{ height: paddingTop }}
+                  />
                 </tr>
               ) : null}
 
@@ -274,31 +465,26 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
                 return (
                   <tr
                     key={row.id}
-                    tabIndex={0}
                     style={{ height: ROW_HEIGHT }}
                     onClick={() => onOpen(row.original.idA, row.original.idH)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        onOpen(row.original.idA, row.original.idH);
-                      }
-                    }}
-                    aria-label={`Договор ${row.original.contract || row.original.idA}`}
-                    aria-haspopup="dialog"
                     className={cn(
-                      'group cursor-pointer transition-colors hover:bg-accent-soft/45',
-                      selected && 'bg-accent-soft/60',
+                      'group cursor-pointer transition-colors duration-150',
+                      row.index % 2 === 1 && 'bg-surface-2/25',
+                      'hover:bg-accent-soft/45',
+                      selected && 'bg-accent-soft/70 hover:bg-accent-soft/70',
                     )}
                   >
                     {row.getAllCells().map((cell) => {
                       const numeric = numericColumns.has(cell.column.id);
+                      const isFirstCell = cell.column.id === 'idA';
 
                       return (
                         <td
                           key={cell.id}
                           className={cn(
-                            'overflow-hidden border-b border-line/60 px-3 align-middle',
-                            numeric && 'text-right',
+                            'overflow-hidden border-b border-line/55 px-2.5 align-middle transition-colors',
+                            numeric && 'whitespace-nowrap text-right',
+                            isFirstCell && selected && 'shadow-[inset_3px_0_0_0_var(--c-accent)]',
                           )}
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -311,7 +497,11 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
 
               {paddingBottom > 0 ? (
                 <tr aria-hidden>
-                  <td colSpan={headerGroup?.headers.length ?? 1} className="h-0 p-0" style={{ height: paddingBottom }} />
+                  <td
+                    colSpan={headerGroup?.headers.length ?? 1}
+                    className="h-0 p-0"
+                    style={{ height: paddingBottom }}
+                  />
                 </tr>
               ) : null}
             </tbody>
@@ -319,7 +509,7 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
         </div>
 
         {rows.length === 0 ? (
-          <div className="absolute inset-x-0 bottom-0 top-[36px] grid place-items-center bg-surface/85 backdrop-blur-[1px]">
+          <div className="absolute inset-x-0 bottom-0 top-11 grid place-items-center bg-surface/85 backdrop-blur-sm">
             <EmptyState
               title="Ничего не найдено"
               description="Измените запрос или сбросьте фильтры — в реестре есть данные по другим объектам и статусам."
@@ -328,12 +518,14 @@ export function ContractsTable({ rows, total, selectedRowId, onOpen }: Contracts
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-[11px] text-muted sm:px-5">
-        <span>
-          Строк в выборке: <b className="font-semibold text-ink">{formatNumber(rows.length)}</b> из{' '}
-          {formatNumber(total)}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/35 px-4 py-3 text-[11px] text-muted sm:px-5">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold tabular-nums text-ink">
+            {formatNumber(rows.length)}
+          </span>
+          строк из {formatNumber(total)} · прокрутка колесом или трекпадом
         </span>
-        <span className="hidden sm:inline">
+        <span className="hidden items-center gap-1.5 sm:inline-flex">
           Клик по строке — карточка договора · сортировка по заголовку
         </span>
       </div>

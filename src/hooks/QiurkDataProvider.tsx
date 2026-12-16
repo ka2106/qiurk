@@ -23,6 +23,25 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [relatedError, setRelatedError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [excludeCis, setExcludeCis] = useState(() => {
+    try {
+      return window.localStorage.getItem('qiurk.excludeCis') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleExcludeCis = useCallback(() => {
+    setExcludeCis((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem('qiurk.excludeCis', next ? '1' : '0');
+      } catch {
+        // localStorage может быть недоступен
+      }
+      return next;
+    });
+  }, []);
 
   const relatedStateRef = useRef<LoadState>('idle');
   const relatedAbortRef = useRef<AbortController | null>(null);
@@ -132,6 +151,8 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       error,
       summaryError,
       relatedError,
+      excludeCis,
+      toggleExcludeCis,
       reload,
       ensureRelated,
     }),
@@ -147,6 +168,8 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       error,
       summaryError,
       relatedError,
+      excludeCis,
+      toggleExcludeCis,
       reload,
       ensureRelated,
     ],
