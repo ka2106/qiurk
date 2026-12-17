@@ -45,6 +45,8 @@ export interface UpdRow {
   updNum: string;
   dateUpd: string;
   sumUpd: number | null;
+  payment: string;
+  linkUrl: string;
 }
 
 export interface OplataRow {

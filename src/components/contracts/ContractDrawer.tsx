@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Banknote, ClipboardList, FileCheck2, FileText } from 'lucide-react';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { cn } from '../../lib/cn';
-import { formatDate, formatMoney, formatMoneyCompact, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 import { extractLinks, stripLinks } from '../../lib/links';
 import { statusGroupOf, statusLabel, statusTone } from '../../lib/status';
 import type { DogovorRow } from '../../types/qiurk';
@@ -12,8 +12,10 @@ import { Drawer } from '../ui/Drawer';
 import { ErrorNotice } from '../ui/Feedback';
 import { CollapsibleStatsSection } from '../ui/CollapsibleStatsSection';
 import { LinkifiedText } from '../ui/LinkifiedText';
+import { ProgressTiles } from '../ui/ProgressTiles';
+import { Tooltip } from '../ui/Tooltip';
 import { sortByState, useSortState } from '../../lib/sort';
-import { buildPaymentPurposeStats, type SectionStat } from '../../lib/sectionStats';
+import { buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
 import { SortableTh } from '../ui/SortableTh';
 
 const tableClass = 'w-full table-fixed border-separate border-spacing-0 text-[12px]';
@@ -48,8 +50,10 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 function MoneyTile({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface-2/60 px-3 py-2.5">
-      <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">{label}</p>
-      <p className={cn('mt-1 text-[15px] font-semibold tabular-nums text-ink', tone)}>{value}</p>
+      <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">{label}</p>
+      <p className={cn('mt-1 whitespace-nowrap text-[16px] font-semibold tabular-nums', tone ?? 'text-ink')}>
+        {value}
+      </p>
     </div>
   );
 }
@@ -58,15 +62,16 @@ function ContractLink({ text, url }: { text: string; url?: string }) {
   if (!text) return <>—</>;
   if (url) {
     return (
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={url}
-        className="break-all text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
-      >
-        {stripLinks(text) || text}
-      </a>
+      <Tooltip content="Открыть документ в новой вкладке">
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="break-all text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+        >
+          {stripLinks(text) || text}
+        </a>
+      </Tooltip>
     );
   }
   return <LinkifiedText text={text} />;
@@ -146,16 +151,6 @@ export function ContractDrawer({
   onOpenObject,
   onOpenContractor,
 }: ContractDrawerProps) {
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
-
-  function handleSectionOpen(key: string, open: boolean) {
-    setOpenSections((previous) => {
-      const next = new Set(previous);
-      if (open) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  }
   const { indices, relatedState, relatedError, ensureRelated } = useQiurkData();
 
   const contractRows = sortByDateAsc(
@@ -192,41 +187,44 @@ export function ContractDrawer({
   const ks2WaitingRows = ks2Rows.filter(isKs2Waiting);
   const ks2WorkRows = ks2Rows.filter((row) => !isKs2Paid(row) && !isKs2Waiting(row));
   const ks2PaidSum = sumOf(ks2PaidRows, (row) => row.sumKs);
-  const ks2WaitingSum = sumOf(ks2WaitingRows, (row) => row.sumKs);
   const ks2WorkSum = sumOf(ks2WorkRows, (row) => row.sumKs);
 
   const documentStats: SectionStat[] = [
-    { label: 'Документов', value: formatNumber(contractRows.length), hint: 'всего' },
-    { label: 'Актуальных', value: formatNumber(docActive), hint: 'законтрактовано' },
+    { label: 'Документов', value: formatNumber(contractRows.length) },
+    { label: 'Актуальных', value: formatNumber(docActive) },
     { label: 'Переподписанных', value: formatNumber(docReSigned) },
     { label: 'Стоимость договора', value: formatMoney(current?.cost) },
   ];
 
   const ks2Stats: SectionStat[] = [
-    { label: 'Актов', value: formatNumber(ks2Rows.length), hint: formatMoneyCompact(ks2Sum) },
+    {
+      label: 'Актов',
+      value: formatMoney(ks2Sum),
+      hint: `${formatNumber(ks2Rows.length)} шт.`,
+    },
     {
       label: 'Оплачено',
-      value: formatNumber(ks2PaidRows.length),
-      hint: formatMoneyCompact(ks2PaidSum),
+      value: formatMoney(ks2PaidSum),
+      hint: `${formatNumber(ks2PaidRows.length)} шт.`,
     },
     {
       label: 'В работе',
-      value: formatNumber(ks2WorkRows.length),
-      hint: formatMoneyCompact(ks2WorkSum),
+      value: formatMoney(ks2WorkSum),
+      hint: `${formatNumber(ks2WorkRows.length)} шт.`,
     },
     {
       label: 'Ожидают КС',
       value: formatNumber(ks2WaitingRows.length),
-      hint: formatMoneyCompact(ks2WaitingSum),
     },
   ];
 
   const updStats: SectionStat[] = [
-    { label: 'Документов', value: formatNumber(updRows.length), hint: 'всего' },
-    { label: 'Сумма', value: formatMoney(updSum) },
+    { label: 'Сумма УПД', value: formatMoney(updSum) },
+    { label: 'Документов', value: formatNumber(updRows.length) },
   ];
 
-  const oplatyStats = buildPaymentPurposeStats(oplatyRows, oplatySum);
+  const oplatyStats = buildPaymentSummaryStats(oplatyRows, oplatySum, current?.cost ?? 0);
+  const oplatyColumns = 4;
 
   const ks2Sort = useSortState<'num' | 'date' | 'sum' | 'status'>('date', false);
   const updSort = useSortState<'num' | 'date' | 'sum'>('date', false);
@@ -250,6 +248,11 @@ export function ContractDrawer({
   });
 
   const open = idA !== null && Boolean(current);
+  const uiKey = `contract:${idA ?? 'none'}:${idH ?? 'none'}`;
+  const costValue = current?.cost ?? 0;
+  const paidValue = current?.paid ?? 0;
+  const paidShare = costValue > 0 ? (paidValue / costValue) * 100 : 0;
+  const closureShare = paidValue > 0 ? (closedSum / paidValue) * 100 : 0;
 
   useEffect(() => {
     if (open) void ensureRelated();
@@ -260,7 +263,6 @@ export function ContractDrawer({
       open={open}
       onClose={onClose}
       onBack={onBack}
-      expanded={openSections.size > 0}
       title={current ? stripLinks(current.contract) || 'Договор' : 'Договор'}
       subtitle={current ? current.object || 'Объект не указан' : undefined}
     >
@@ -288,14 +290,39 @@ export function ContractDrawer({
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <MoneyTile label="Стоимость" value={formatMoney(current.cost)} />
-            <MoneyTile label="Оплачено" value={formatMoney(current.paid)} />
-            <MoneyTile label="Закрыто" value={loading ? '…' : formatMoney(closedSum)} />
+            <MoneyTile label="Оплачено" value={formatMoney(current.paid)} tone="text-accent" />
+            <MoneyTile
+              label="Закрыто"
+              value={loading ? '…' : formatMoney(closedSum)}
+              tone="text-success"
+            />
             <MoneyTile
               label="К закрытию"
               value={loading ? '…' : formatMoney(toClose)}
               tone={!loading && toClose < 0 ? 'text-warning' : undefined}
             />
           </div>
+
+          <ProgressTiles
+            items={[
+              {
+                label: 'Оплачено от суммы договора',
+                shortLabel: 'Оплачено',
+                percent: paidShare,
+                hint: `${formatMoney(current.paid)} из ${formatMoney(current.cost)}`,
+                tone: 'text-accent',
+              },
+              {
+                label: 'Закрыто от оплат',
+                shortLabel: 'Закрыто',
+                percent: closureShare,
+                hint: `${loading ? '…' : formatMoney(closedSum)} из ${formatMoney(current.paid)}`,
+                barClassName: 'bg-success',
+                tone: 'text-success',
+                loading,
+              },
+            ]}
+          />
 
           <section className="rounded-xl border border-line bg-surface-2/40 px-3 py-2 sm:px-4">
             <dl className="divide-y divide-line/70">
@@ -304,7 +331,6 @@ export function ContractDrawer({
                   onOpenObject ? (
                     <button
                       type="button"
-                      title="Открыть карточку объекта"
                       onClick={() => onOpenObject(current.object)}
                       className="break-words text-left text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
                     >
@@ -323,7 +349,6 @@ export function ContractDrawer({
                   onOpenContractor ? (
                     <button
                       type="button"
-                      title="Открыть карточку подрядчика"
                       onClick={() => onOpenContractor(current.contractor)}
                       className="break-words text-left text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
                     >
@@ -344,148 +369,26 @@ export function ContractDrawer({
           </section>
 
           <CollapsibleStatsSection
-            onOpenChange={(open) => handleSectionOpen('documents', open)}
             title="Документы по договору"
             icon={FileText}
             tone="bg-accent-soft text-accent"
             stats={documentStats}
             loading={false}
             empty={false}
+            persistKey={`${uiKey}:documents`}
           >
             <DocumentTable rows={contractRows} current={current} />
           </CollapsibleStatsSection>
 
           <CollapsibleStatsSection
-            onOpenChange={(open) => handleSectionOpen('ks2', open)}
-            title="КС2"
-            icon={ClipboardList}
-            tone="bg-info-soft text-info"
-            stats={ks2Stats}
-            loading={loading}
-            empty={ks2Rows.length === 0}
-          >
-            <table className={tableClass}>
-              <colgroup>
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '20%' }} />
-                <col style={{ width: '30%' }} />
-                <col style={{ width: '38%' }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <SortableTh label="№" sortKey="num" sort={ks2Sort.sort} onSort={ks2Sort.toggle} className={thClass} />
-                  <SortableTh label="Дата" sortKey="date" sort={ks2Sort.sort} onSort={ks2Sort.toggle} className={thClass} />
-                  <SortableTh
-                    label="Сумма"
-                    sortKey="sum"
-                    sort={ks2Sort.sort}
-                    onSort={ks2Sort.toggle}
-                    className={thClass}
-                    alignRight
-                  />
-                  <SortableTh
-                    label="Статус"
-                    sortKey="status"
-                    sort={ks2Sort.sort}
-                    onSort={ks2Sort.toggle}
-                    className={thClass}
-                    alignRight
-                  />
-                </tr>
-              </thead>
-              <tbody>
-                {ks2Sorted.map((row) => {
-                  const link = row.linkUrl || extractLinks(row.payment)[0];
-                  return (
-                    <tr key={`${row.idH}-${row.ksNum}`}>
-                      <td className={cn(tdClass, 'whitespace-nowrap')}>
-                        {row.ksNum ? (
-                          link ? (
-                            <a
-                              href={link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={link}
-                              className="text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
-                            >
-                              {row.ksNum}
-                            </a>
-                          ) : (
-                            row.ksNum
-                          )
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
-                        {formatDate(row.dateKs)}
-                      </td>
-                      <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
-                        {formatMoney(row.sumKs)}
-                      </td>
-                      <td className={cn(tdClass, 'text-right')}>
-                        <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </CollapsibleStatsSection>
-
-          <CollapsibleStatsSection
-            onOpenChange={(open) => handleSectionOpen('upd', open)}
-            title="УПД"
-            icon={FileCheck2}
-            tone="bg-success-soft text-success"
-            stats={updStats}
-            loading={loading}
-            empty={updRows.length === 0}
-          >
-            <table className={tableClass}>
-              <colgroup>
-                <col style={{ width: '28%' }} />
-                <col style={{ width: '24%' }} />
-                <col />
-              </colgroup>
-              <thead>
-                <tr>
-                  <SortableTh label="№" sortKey="num" sort={updSort.sort} onSort={updSort.toggle} className={thClass} />
-                  <SortableTh label="Дата" sortKey="date" sort={updSort.sort} onSort={updSort.toggle} className={thClass} />
-                  <SortableTh
-                    label="Сумма"
-                    sortKey="sum"
-                    sort={updSort.sort}
-                    onSort={updSort.toggle}
-                    className={thClass}
-                    alignRight
-                  />
-                </tr>
-              </thead>
-              <tbody>
-                {updSorted.map((row) => (
-                  <tr key={`${row.idH}-${row.updNum}`}>
-                    <td className={cn(tdClass, 'whitespace-nowrap')}>{row.updNum || '—'}</td>
-                    <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
-                      {formatDate(row.dateUpd)}
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
-                      {formatMoney(row.sumUpd)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CollapsibleStatsSection>
-
-          <CollapsibleStatsSection
-            onOpenChange={(open) => handleSectionOpen('oplaty', open)}
             title="Оплаты"
             icon={Banknote}
             tone="bg-warning-soft text-warning"
             stats={oplatyStats}
             loading={loading}
             empty={oplatyRows.length === 0}
+            columns={oplatyColumns}
+            persistKey={`${uiKey}:payments`}
           >
             <table className={tableClass}>
               <colgroup>
@@ -527,6 +430,154 @@ export function ContractDrawer({
               </tbody>
             </table>
           </CollapsibleStatsSection>
+
+          <CollapsibleStatsSection
+            title="КС2"
+            icon={ClipboardList}
+            tone="bg-info-soft text-info"
+            stats={ks2Stats}
+            loading={loading}
+            empty={ks2Rows.length === 0}
+            persistKey={`${uiKey}:ks2`}
+          >
+            <table className={tableClass}>
+              <colgroup>
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '20%' }} />
+                <col style={{ width: '30%' }} />
+                <col style={{ width: '38%' }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <SortableTh label="№" sortKey="num" sort={ks2Sort.sort} onSort={ks2Sort.toggle} className={thClass} />
+                  <SortableTh label="Дата" sortKey="date" sort={ks2Sort.sort} onSort={ks2Sort.toggle} className={thClass} />
+                  <SortableTh
+                    label="Сумма"
+                    sortKey="sum"
+                    sort={ks2Sort.sort}
+                    onSort={ks2Sort.toggle}
+                    className={thClass}
+                    alignRight
+                  />
+                  <SortableTh
+                    label="Статус"
+                    sortKey="status"
+                    sort={ks2Sort.sort}
+                    onSort={ks2Sort.toggle}
+                    className={thClass}
+                    alignRight
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {ks2Sorted.map((row) => {
+                  const link = row.linkUrl || extractLinks(row.payment)[0];
+                  return (
+                    <tr key={`${row.idH}-${row.ksNum}`}>
+                      <td className={cn(tdClass, 'whitespace-nowrap')}>
+                        {row.ksNum ? (
+                          link ? (
+                            <Tooltip content="Открыть документ в новой вкладке">
+                              <a
+                                href={link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                              >
+                                {row.ksNum}
+                              </a>
+                            </Tooltip>
+                          ) : (
+                            row.ksNum
+                          )
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                        {formatDate(row.dateKs)}
+                      </td>
+                      <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
+                        {formatMoney(row.sumKs)}
+                      </td>
+                      <td className={cn(tdClass, 'text-right')}>
+                        <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </CollapsibleStatsSection>
+
+          <CollapsibleStatsSection
+            title="УПД"
+            icon={FileCheck2}
+            tone="bg-success-soft text-success"
+            stats={updStats}
+            loading={loading}
+            empty={updRows.length === 0}
+            columns={2}
+            persistKey={`${uiKey}:upd`}
+          >
+            <table className={tableClass}>
+              <colgroup>
+                <col style={{ width: '28%' }} />
+                <col style={{ width: '24%' }} />
+                <col />
+              </colgroup>
+              <thead>
+                <tr>
+                  <SortableTh label="№" sortKey="num" sort={updSort.sort} onSort={updSort.toggle} className={thClass} />
+                  <SortableTh label="Дата" sortKey="date" sort={updSort.sort} onSort={updSort.toggle} className={thClass} />
+                  <SortableTh
+                    label="Сумма"
+                    sortKey="sum"
+                    sort={updSort.sort}
+                    onSort={updSort.toggle}
+                    className={thClass}
+                    alignRight
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {updSorted.map((row) => {
+                  const link = row.linkUrl || extractLinks(row.payment)[0];
+                  return (
+                  <tr key={`${row.idH}-${row.updNum}`}>
+                    <td className={cn(tdClass, 'whitespace-nowrap')}>
+                      {row.updNum ? (
+                        link ? (
+                          <Tooltip content="Открыть документ в новой вкладке">
+                            <a
+                              href={link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                            >
+                              {row.updNum}
+                            </a>
+                          </Tooltip>
+                        ) : (
+                          row.updNum
+                        )
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                      {formatDate(row.dateUpd)}
+                    </td>
+                    <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
+                      {formatMoney(row.sumUpd)}
+                    </td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </CollapsibleStatsSection>
+
         </div>
       ) : null}
     </Drawer>

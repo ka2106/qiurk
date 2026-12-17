@@ -1,17 +1,28 @@
 import { Suspense } from 'react';
-import { Building2, ChartNoAxesCombined, ClipboardList, FileText, Globe } from 'lucide-react';
+import {
+  Banknote,
+  Building2,
+  ChartNoAxesCombined,
+  ClipboardList,
+  FileCheck2,
+  FileText,
+  Globe,
+} from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { cn } from '../../lib/cn';
 import { CIS_OBJECTS_LABEL } from '../../lib/cis';
 import { formatDate, formatNumber } from '../../lib/format';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { Skeleton } from '../ui/Feedback';
+import { Tooltip } from '../ui/Tooltip';
 import { LogoMark } from './LogoMark';
 import { ThemeToggle } from './ThemeToggle';
 
 const NAV_ITEMS = [
   { to: '/contracts', label: 'Договоры', icon: FileText },
+  { to: '/closings', label: 'Закрытия', icon: FileCheck2 },
   { to: '/entities', label: 'Карточки', icon: Building2 },
+  { to: '/unlinked-payments', label: 'Платежи вне реестра договоров', icon: Banknote },
   { to: '/ks2-statuses', label: 'Статусы КС2', icon: ClipboardList },
   { to: '/analytics', label: 'Аналитика', icon: ChartNoAxesCombined },
 ] as const;
@@ -95,7 +106,7 @@ export function AppShell() {
             </span>
           </NavLink>
 
-          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Основная навигация">
+          <nav className="ml-4 hidden min-w-0 items-center gap-1 overflow-x-auto md:flex" aria-label="Основная навигация">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} className={navLinkClass}>
                 <Icon size={15} />
@@ -105,25 +116,33 @@ export function AppShell() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={excludeCis}
-              onClick={toggleExcludeCis}
-              title={
+            <Tooltip
+              content={
                 excludeCis
                   ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
                   : `Исключить из выборок ${CIS_OBJECTS_LABEL}`
               }
-              className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
-                excludeCis
-                  ? 'border-accent bg-accent-soft text-accent'
-                  : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
-              )}
             >
-              <Globe size={14} />
-              СНГ
-            </button>
+              <button
+                type="button"
+                aria-pressed={excludeCis}
+                onClick={toggleExcludeCis}
+                aria-label={
+                  excludeCis
+                    ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
+                    : `Исключить из выборок ${CIS_OBJECTS_LABEL}`
+                }
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
+                  excludeCis
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
+                )}
+              >
+                <Globe size={14} />
+                СНГ
+              </button>
+            </Tooltip>
             <DataStamp />
             <ThemeToggle />
           </div>

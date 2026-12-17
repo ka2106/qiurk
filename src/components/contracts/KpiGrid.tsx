@@ -12,13 +12,6 @@ import { StatCard } from '../ui/StatCard';
 export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean }) {
   return (
     <section aria-label="Ключевые показатели" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-          Ключевые показатели
-        </h2>
-        <span className="text-[11px] text-muted">по текущей выборке</span>
-      </div>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <StatCard
           label="Договоров"

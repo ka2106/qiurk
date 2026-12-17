@@ -1,29 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Banknote,
   Building2,
+  ChevronDown,
   ChevronRight,
   CircleDollarSign,
   FileText,
   MapPin,
   PieChart,
-  Users,
   Wallet,
 } from 'lucide-react';
 import { computeKpiFromSummary, EMPTY_KPI, isPricedContract } from '../../data/selectors';
 import { useQiurkData } from '../../hooks/useQiurkData';
+import { loadCardUi, saveCardUi } from '../../lib/cardUi';
 import { excludeCisObjects } from '../../lib/cis';
 import { cn } from '../../lib/cn';
-import {
-  formatDate,
-  formatMoney,
-  formatMoneyCompact,
-  formatNumber,
-  formatPercent,
-} from '../../lib/format';
-import { stripLinks } from '../../lib/links';
-import { buildPaymentPurposeStats, type SectionStat } from '../../lib/sectionStats';
-import { sortByState, useSortState } from '../../lib/sort';
+import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { extractLinks, stripLinks } from '../../lib/links';
+import { buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
+import { sortByState, useSortState, type SortState } from '../../lib/sort';
 import { statusGroupOf, statusLabel, statusTone } from '../../lib/status';
 import type { DogovorRow, OplataRow } from '../../types/qiurk';
 import { Badge } from '../ui/Badge';
@@ -31,8 +26,9 @@ import { Button } from '../ui/Button';
 import { CollapsibleStatsSection } from '../ui/CollapsibleStatsSection';
 import { Drawer } from '../ui/Drawer';
 import { ErrorNotice } from '../ui/Feedback';
-import { Meter } from '../ui/Meter';
+import { ProgressTiles } from '../ui/ProgressTiles';
 import { SortableTh } from '../ui/SortableTh';
+import { Tooltip } from '../ui/Tooltip';
 
 const thClass =
   'whitespace-nowrap border-b border-line bg-surface-2/80 px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.07em] text-muted';
@@ -44,6 +40,7 @@ interface ContractLine {
   idH: number;
   work: string;
   contract: string;
+  date: string;
   object: string;
   contractor: string;
   cost: number;
@@ -74,6 +71,7 @@ interface ClosingDoc {
   date: string;
   amount: number | null;
   status: string;
+  link: string;
 }
 
 function sumOf<T>(rows: T[], getValue: (row: T) => number | null): number {
@@ -83,7 +81,6 @@ function sumOf<T>(rows: T[], getValue: (row: T) => number | null): number {
 function MoneyTile({
   label,
   value,
-  title,
   tone,
   icon: Icon,
 }: {
@@ -93,19 +90,192 @@ function MoneyTile({
   tone?: string;
   icon?: typeof Wallet;
 }) {
-  return (
-    <div
-      className="rounded-xl border border-line bg-surface-2/55 px-3 py-2.5 transition-shadow hover:shadow-sm"
-      title={title}
-    >
+  const tile = (
+    <div className="rounded-xl border border-line bg-surface-2/55 px-3 py-2.5 transition-shadow hover:shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">{label}</p>
+        <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">{label}</p>
         {Icon ? <Icon size={13} className="shrink-0 text-muted/70" /> : null}
       </div>
-      <p className={cn('mt-1 whitespace-nowrap text-[15px] font-semibold tabular-nums text-ink', tone)}>
+      <p className={cn('mt-1 whitespace-nowrap text-[16px] font-semibold tabular-nums', tone ?? 'text-ink')}>
         {value}
       </p>
     </div>
+  );
+
+  return tile;
+}
+
+type ContractSortKey =
+  | 'work'
+  | 'counterparty'
+  | 'date'
+  | 'cost'
+  | 'paid'
+  | 'closed'
+  | 'toClose';
+
+function ContractLinesTable({
+  lines,
+  showCounterparty,
+  counterpartyLabel,
+  sort,
+  onSort,
+  onOpenContract,
+  onOpenEntity,
+  kind,
+  stickyHeader = false,
+  minWidthClass,
+}: {
+  lines: ContractLine[];
+  showCounterparty: boolean;
+  counterpartyLabel: string;
+  sort: SortState<ContractSortKey>;
+  onSort: (key: ContractSortKey) => void;
+  onOpenContract: (idA: number, idH: number) => void;
+  onOpenEntity?: (name: string) => void;
+  kind: 'contractor' | 'object';
+  stickyHeader?: boolean;
+  minWidthClass?: string;
+}) {
+  const headerClass = cn(thClass, stickyHeader && 'sticky top-0 z-10 bg-surface-2');
+  return (
+    <table className={cn('w-full table-fixed border-separate border-spacing-0 text-[12px]', minWidthClass)}>
+      <colgroup>
+        {showCounterparty ? (
+          <>
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '4%' }} />
+          </>
+        ) : (
+          <>
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '4%' }} />
+          </>
+        )}
+      </colgroup>
+      <thead>
+        <tr>
+          <SortableTh
+            label="Вид работ"
+            sortKey="work"
+            sort={sort}
+            onSort={onSort}
+            className={headerClass}
+          />
+          {showCounterparty ? (
+            <SortableTh
+              label={counterpartyLabel}
+              sortKey="counterparty"
+              sort={sort}
+              onSort={onSort}
+              className={headerClass}
+            />
+          ) : null}
+          <SortableTh label="Дата" sortKey="date" sort={sort} onSort={onSort} className={headerClass} />
+          <SortableTh label="Сумма" sortKey="cost" sort={sort} onSort={onSort} className={headerClass} alignRight />
+          <SortableTh label="Оплачено" sortKey="paid" sort={sort} onSort={onSort} className={headerClass} alignRight />
+          <SortableTh label="Закрыто" sortKey="closed" sort={sort} onSort={onSort} className={headerClass} alignRight />
+          <SortableTh label="К закрытию" sortKey="toClose" sort={sort} onSort={onSort} className={headerClass} alignRight />
+          <th className={headerClass} />
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr
+            key={line.idA}
+            className="cursor-pointer transition-colors hover:bg-accent-soft/45"
+            onClick={() => onOpenContract(line.idA, line.idH)}
+          >
+            <td className={tdClass}>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenContract(line.idA, line.idH);
+                }}
+                className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent"
+              >
+                {line.work}
+              </button>
+              <span className="block w-full truncate text-[10px] leading-tight text-muted">
+                {line.contract}
+              </span>
+            </td>
+            {showCounterparty ? (
+              <td className={tdClass}>
+                {onOpenEntity ? (
+                  <Tooltip
+                    content={`Открыть карточку: ${kind === 'contractor' ? line.object : line.contractor}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onOpenEntity(kind === 'contractor' ? line.object : line.contractor);
+                      }}
+                      className="block w-full truncate text-left text-ink-soft transition-colors hover:text-accent hover:underline"
+                    >
+                      {kind === 'contractor' ? line.object : line.contractor}
+                    </button>
+                  </Tooltip>
+                ) : (
+                  <div className="w-full truncate">
+                    {kind === 'contractor' ? line.object : line.contractor}
+                  </div>
+                )}
+              </td>
+            ) : null}
+            <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+              {line.date ? formatDate(line.date) : '—'}
+            </td>
+            <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+              {formatMoney(line.cost)}
+            </td>
+            <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
+              {formatMoney(line.paid)}
+            </td>
+            <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
+              {formatMoney(line.closed)}
+            </td>
+            <td
+              className={cn(
+                tdClass,
+                'whitespace-nowrap text-right tabular-nums',
+                line.toClose < 0 && 'font-medium text-warning',
+              )}
+            >
+              {formatMoney(line.toClose)}
+            </td>
+            <td className={tdClass}>
+              <Tooltip content="Открыть карточку договора">
+                <button
+                  type="button"
+                  aria-label={`Открыть договор ${line.contract}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpenContract(line.idA, line.idH);
+                  }}
+                  className="grid size-6 place-items-center rounded-full text-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </Tooltip>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -116,6 +286,8 @@ export interface EntityDrawerProps {
   onBack?: () => void;
   onOpenContract: (idA: number, idH: number) => void;
   onOpenEntity?: (name: string) => void;
+  onOpenContracts: (kind: 'contractor' | 'object', name: string) => void;
+  onOpenClosings: (kind: 'contractor' | 'object', name: string) => void;
 }
 
 export function EntityDrawer({
@@ -125,6 +297,8 @@ export function EntityDrawer({
   onBack,
   onOpenContract,
   onOpenEntity,
+  onOpenContracts,
+  onOpenClosings,
 }: EntityDrawerProps) {
   const {
     contracts,
@@ -136,9 +310,7 @@ export function EntityDrawer({
     excludeCis,
   } = useQiurkData();
 
-  const contractsSort = useSortState<
-    'work' | 'counterparty' | 'cost' | 'paid' | 'closed' | 'toClose'
-  >('cost', true);
+  const contractsSort = useSortState<ContractSortKey>('cost', true);
   const breakdownSort = useSortState<
     'name' | 'contracts' | 'cost' | 'paid' | 'closed' | 'toClose'
   >('cost', true);
@@ -150,16 +322,30 @@ export function EntityDrawer({
     'date',
     true,
   );
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+  const uiKey = `entity:${kind}:${name ?? ''}`;
+  const [contractsView, setContractsView] = useState<'grouped' | 'all'>(() =>
+    loadCardUi<'grouped' | 'all'>(`${uiKey}:contractsView`, 'grouped'),
+  );
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
+    () => new Set(loadCardUi<string[]>(`${uiKey}:expandedGroups`, [])),
+  );
   const [closingKinds, setClosingKinds] = useState<Set<'КС2' | 'УПД'>>(
     new Set(['КС2', 'УПД']),
   );
 
-  function handleSectionOpen(key: string, open: boolean) {
-    setOpenSections((previous) => {
+  useEffect(() => {
+    saveCardUi(`${uiKey}:contractsView`, contractsView);
+  }, [uiKey, contractsView]);
+
+  useEffect(() => {
+    saveCardUi(`${uiKey}:expandedGroups`, [...expandedGroups]);
+  }, [uiKey, expandedGroups]);
+
+  function toggleGroup(groupName: string) {
+    setExpandedGroups((previous) => {
       const next = new Set(previous);
-      if (open) next.add(key);
-      else next.delete(key);
+      if (next.has(groupName)) next.delete(groupName);
+      else next.add(groupName);
       return next;
     });
   }
@@ -210,6 +396,7 @@ export function EntityDrawer({
         idH: latest.idH,
         work: latest.work || '—',
         contract: stripLinks(latest.contract) || latest.contract || '—',
+        date: latest.date || '',
         object: latest.object || 'Объект не указан',
         contractor: latest.contractor || 'Подрядчик не указан',
         cost,
@@ -259,14 +446,9 @@ export function EntityDrawer({
   const payments = useMemo<OplataRow[]>(() => {
     if (relatedState !== 'ready' || !name) return [];
     return related.oplaty
-      .filter(
-        (row) =>
-          (row.idA !== null && activeIds.has(row.idA)) ||
-          (row.idA === null &&
-            (kind === 'object' ? row.object === name : row.contractor === name)),
-      )
+      .filter((row) => row.idA !== null && activeIds.has(row.idA))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [related.oplaty, relatedState, activeIds, kind, name]);
+  }, [related.oplaty, relatedState, activeIds, name]);
 
   const closings = useMemo<ClosingDoc[]>(() => {
     if (relatedState !== 'ready') return [];
@@ -283,6 +465,7 @@ export function EntityDrawer({
         date: row.dateKs,
         amount: row.sumKs,
         status: row.status,
+        link: row.linkUrl || extractLinks(row.payment)[0] || '',
       });
     }
 
@@ -297,6 +480,7 @@ export function EntityDrawer({
         date: row.dateUpd,
         amount: row.sumUpd,
         status: '',
+        link: row.linkUrl || extractLinks(row.payment)[0] || '',
       });
     }
 
@@ -313,9 +497,6 @@ export function EntityDrawer({
   const relatedLoading = relatedState === 'loading' || relatedState === 'idle';
 
   const contractCost = sumOf(contractLines, (line) => line.cost);
-  const contractPaid = sumOf(contractLines, (line) => line.paid);
-  const contractClosed = sumOf(contractLines, (line) => line.closed);
-  const contractToClose = contractPaid - contractClosed;
   const paymentSum = sumOf(payments, (row) => row.amount);
   const ks2Docs = closings.filter((doc) => doc.kind === 'КС2');
   const updDocs = closings.filter((doc) => doc.kind === 'УПД');
@@ -326,6 +507,7 @@ export function EntityDrawer({
   const sortedContractLines = sortByState(contractLines, contractsSort.sort, (line, key) => {
     if (key === 'work') return line.work;
     if (key === 'counterparty') return kind === 'contractor' ? line.object : line.contractor;
+    if (key === 'date') return line.date;
     return line[key];
   });
   const sortedBreakdownLines = sortByState(breakdownLines, breakdownSort.sort, (line, key) => {
@@ -354,71 +536,33 @@ export function EntityDrawer({
     return doc.status;
   });
   const displayedClosings = sortedClosings.filter((doc) => closingKinds.has(doc.kind));
-
-  const breakdownTitle = kind === 'object' ? 'Подрядчики' : 'Объекты';
   const counterpartyLabel = kind === 'object' ? 'Подрядчик' : 'Объект';
+  const counterpartyCountLabel = kind === 'object' ? 'Подрядчиков' : 'Объектов';
+  const groupByLabel = kind === 'object' ? 'По подрядчикам' : 'По объектам';
+  const CounterpartyIcon = kind === 'object' ? Building2 : MapPin;
 
   const contractStats: SectionStat[] = [
-    {
-      label: 'Договоров',
-      value: formatNumber(contractLines.length),
-      hint: `${formatNumber(breakdownLines.length)} ${kind === 'object' ? 'подрядчиков' : 'объектов'}`,
-    },
-    { label: 'Сумма', value: formatMoneyCompact(contractCost) },
-    {
-      label: 'Оплачено',
-      value: formatMoneyCompact(contractPaid),
-      hint: `${formatPercent(kpi.paidShare)} от суммы`,
-    },
-    {
-      label: 'Закрыто',
-      value: formatMoneyCompact(contractClosed),
-      hint: `${formatPercent(kpi.closureShare)} от оплат`,
-    },
-    { label: 'К закрытию', value: formatMoneyCompact(contractToClose) },
+    { label: 'Договоров', value: formatNumber(contractLines.length) },
+    { label: 'Сумма', value: formatMoney(contractCost) },
+    { label: counterpartyCountLabel, value: formatNumber(breakdownLines.length) },
   ];
 
-  const breakdownStats: SectionStat[] = [
-    {
-      label: breakdownTitle,
-      value: formatNumber(breakdownLines.length),
-      hint: `договоров: ${formatNumber(contractLines.length)}`,
-    },
-    { label: 'Сумма', value: formatMoneyCompact(contractCost) },
-    {
-      label: 'Оплачено',
-      value: formatMoneyCompact(contractPaid),
-      hint: `${formatPercent(kpi.paidShare)} от суммы`,
-    },
-    {
-      label: 'Закрыто',
-      value: formatMoneyCompact(contractClosed),
-      hint: `${formatPercent(kpi.closureShare)} от оплат`,
-    },
-    { label: 'К закрытию', value: formatMoneyCompact(contractToClose) },
-  ];
-
-  const paymentStats = buildPaymentPurposeStats(payments, paymentSum);
+  const paymentStats = buildPaymentSummaryStats(payments, paymentSum, contractCost);
+  const paymentColumns = 4;
 
   const closureStats: SectionStat[] = [
     {
-      label: 'Документов',
-      value: formatNumber(closings.length),
-      hint: `КС2 ${formatNumber(ks2Docs.length)} · УПД ${formatNumber(updDocs.length)}`,
+      label: 'Сумма',
+      value: formatMoney(closingsSum),
+      hint: `${formatNumber(closings.length)} шт.`,
     },
-    { label: 'Сумма', value: formatMoneyCompact(closingsSum) },
-    { label: 'КС2', value: formatNumber(ks2Docs.length), hint: formatMoneyCompact(ks2DocsSum) },
-    { label: 'УПД', value: formatNumber(updDocs.length), hint: formatMoneyCompact(updDocsSum) },
+    { label: 'КС2', value: formatMoney(ks2DocsSum), hint: `${formatNumber(ks2Docs.length)} шт.` },
+    { label: 'УПД', value: formatMoney(updDocsSum), hint: `${formatNumber(updDocs.length)} шт.` },
+    { label: 'К закрытию', value: formatMoney(kpi.remainder) },
   ];
 
   return (
-    <Drawer
-      open
-      onClose={onClose}
-      onBack={onBack}
-      title={name}
-      expanded={openSections.size > 0}
-    >
+    <Drawer open onClose={onClose} onBack={onBack} title={name} size="wide">
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           <MoneyTile
@@ -428,269 +572,264 @@ export function EntityDrawer({
           />
           <MoneyTile
             label="Сумма"
-            value={formatMoneyCompact(kpi.contractedCost)}
+            value={formatMoney(kpi.contractedCost)}
             title={formatMoney(kpi.contractedCost)}
             icon={Wallet}
           />
           <MoneyTile
             label="Оплачено"
-            value={formatMoneyCompact(kpi.contractedPaid)}
+            value={formatMoney(kpi.contractedPaid)}
             title={formatMoney(kpi.contractedPaid)}
+            tone="text-accent"
             icon={Banknote}
           />
           <MoneyTile
             label="Закрыто"
-            value={formatMoneyCompact(kpi.closedSum)}
+            value={formatMoney(kpi.closedSum)}
             title={formatMoney(kpi.closedSum)}
+            tone="text-success"
             icon={PieChart}
           />
           <MoneyTile
             label="К закрытию"
-            value={formatMoneyCompact(kpi.remainder)}
+            value={formatMoney(kpi.remainder)}
             title={formatMoney(kpi.remainder)}
             tone={kpi.remainder < 0 ? 'text-warning' : undefined}
             icon={CircleDollarSign}
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-line bg-surface-2/40 px-3 py-2.5">
-            <div className="flex items-baseline justify-between gap-2 text-[11px]">
-              <span className="text-muted">Оплачено от суммы договоров</span>
-              <span className="font-semibold tabular-nums text-ink">
-                {formatPercent(kpi.paidShare)}
-              </span>
-            </div>
-            <Meter value={kpi.paidShare} className="mt-2" />
-            <div className="mt-1.5 text-[11px] text-muted">
-              {formatMoneyCompact(kpi.contractedPaid)} из {formatMoneyCompact(kpi.contractedCost)}
-            </div>
-          </div>
-          <div className="rounded-xl border border-line bg-surface-2/40 px-3 py-2.5">
-            <div className="flex items-baseline justify-between gap-2 text-[11px]">
-              <span className="text-muted">Закрыто от оплат</span>
-              <span className="font-semibold tabular-nums text-ink">
-                {formatPercent(kpi.closureShare)}
-              </span>
-            </div>
-            <Meter value={kpi.closureShare} className="mt-2" barClassName="bg-success" />
-            <div className="mt-1.5 text-[11px] text-muted">
-              {formatMoneyCompact(kpi.closedSum)} из {formatMoneyCompact(kpi.contractedPaid)}
-            </div>
-          </div>
-        </div>
+        <ProgressTiles
+          items={[
+            {
+              label: 'Оплачено от суммы договоров',
+              shortLabel: 'Оплачено',
+              percent: kpi.paidShare,
+              hint: `${formatMoney(kpi.contractedPaid)} из ${formatMoney(kpi.contractedCost)}`,
+              tone: 'text-accent',
+            },
+            {
+              label: 'Закрыто от оплат',
+              shortLabel: 'Закрыто',
+              percent: kpi.closureShare,
+              hint: `${formatMoney(kpi.closedSum)} из ${formatMoney(kpi.contractedPaid)}`,
+              barClassName: 'bg-success',
+              tone: 'text-success',
+            },
+          ]}
+        />
 
         <CollapsibleStatsSection
-          onOpenChange={(open) => handleSectionOpen('contracts', open)}
           title="Договоры"
           icon={FileText}
           tone="bg-accent-soft text-accent"
           stats={contractStats}
           loading={false}
           empty={contractLines.length === 0}
-          columns={5}
+          columns={3}
+          persistKey={`${uiKey}:section:contracts`}
+          onOpenExternal={() => onOpenContracts(kind, name)}
+          openLabel={`Открыть договоры в реестре: ${name}`}
         >
-          <div className="overflow-hidden">
-            <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
-              <colgroup>
-                <col style={{ width: '20%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '4%' }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <SortableTh label="Вид работ" sortKey="work" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} />
-                  <SortableTh label={counterpartyLabel} sortKey="counterparty" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} />
-                  <SortableTh label="Сумма" sortKey="cost" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="Оплачено" sortKey="paid" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="Закрыто" sortKey="closed" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="К закрытию" sortKey="toClose" sort={contractsSort.sort} onSort={contractsSort.toggle} className={thClass} alignRight />
-                  <th className={thClass} />
-                </tr>
-              </thead>
-              <tbody>
-                {sortedContractLines.map((line) => (
-                  <tr
-                    key={line.idA}
-                    className="cursor-pointer transition-colors hover:bg-accent-soft/45"
-                    onClick={() => onOpenContract(line.idA, line.idH)}
-                  >
-                    <td className={tdClass}>
-                      <button
-                        type="button"
-                        title={`${line.work} — ${line.contract}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onOpenContract(line.idA, line.idH);
-                        }}
-                        className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent"
-                      >
-                        {line.work}
-                      </button>
-                      <span
-                        className="block w-full truncate text-[10px] leading-tight text-muted"
-                        title={line.contract}
-                      >
-                        {line.contract}
-                      </span>
-                    </td>
-                    <td className={tdClass}>
-                      {onOpenEntity ? (
-                        <button
-                          type="button"
-                          title={`Открыть карточку: ${kind === 'contractor' ? line.object : line.contractor}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onOpenEntity(kind === 'contractor' ? line.object : line.contractor);
-                          }}
-                          className="block w-full truncate text-left text-ink-soft transition-colors hover:text-accent hover:underline"
-                        >
-                          {kind === 'contractor' ? line.object : line.contractor}
-                        </button>
-                      ) : (
-                        <div
-                          className="w-full truncate"
-                          title={kind === 'contractor' ? line.object : line.contractor}
-                        >
-                          {kind === 'contractor' ? line.object : line.contractor}
-                        </div>
-                      )}
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
-                      {formatMoney(line.cost)}
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
-                      <div>{formatMoney(line.paid)}</div>
-                      <div className="text-[10px] text-muted">{formatPercent(line.paidShare)}</div>
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
-                      <div>{formatMoney(line.closed)}</div>
-                      <div className="text-[10px] text-muted">
-                        {formatPercent(line.closureShare)} от оплат
-                      </div>
-                    </td>
-                    <td
-                      className={cn(
-                        tdClass,
-                        'whitespace-nowrap text-right tabular-nums',
-                        line.toClose < 0 && 'font-medium text-warning',
-                      )}
-                    >
-                      {formatMoney(line.toClose)}
-                    </td>
-                    <td className={tdClass}>
-                      <button
-                        type="button"
-                        aria-label={`Открыть договор ${line.contract}`}
-                        title="Открыть карточку договора"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onOpenContract(line.idA, line.idH);
-                        }}
-                        className="grid size-6 place-items-center rounded-full text-muted transition-colors hover:bg-accent-soft hover:text-accent"
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/35 px-3 py-2">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
+              <button
+                type="button"
+                onClick={() => setContractsView('grouped')}
+                className={cn(
+                  'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                  contractsView === 'grouped'
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:bg-surface-2 hover:text-ink',
+                )}
+              >
+                {groupByLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setContractsView('all')}
+                className={cn(
+                  'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                  contractsView === 'all'
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:bg-surface-2 hover:text-ink',
+                )}
+              >
+                Все договоры
+              </button>
+            </div>
+            <span className="text-[11px] text-muted">
+              {contractsView === 'grouped'
+                ? `Клик по ${kind === 'object' ? 'подрядчику' : 'объекту'} — показать договоры`
+                : 'Клик по строке — открыть карточку договора'}
+            </span>
           </div>
+
+          {contractsView === 'grouped' ? (
+            <div className="overflow-hidden">
+              <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
+                <colgroup>
+                  <col style={{ width: '26%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '16%' }} />
+                  <col style={{ width: '16%' }} />
+                  <col style={{ width: '16%' }} />
+                  <col style={{ width: '16%' }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <SortableTh label={counterpartyLabel} sortKey="name" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} />
+                    <SortableTh label="Договоров" sortKey="contracts" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
+                    <SortableTh label="Сумма" sortKey="cost" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
+                    <SortableTh label="Оплачено" sortKey="paid" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
+                    <SortableTh label="Закрыто" sortKey="closed" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
+                    <SortableTh label="К закрытию" sortKey="toClose" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedBreakdownLines.map((line) => {
+                    const expanded = expandedGroups.has(line.name);
+                    const groupKeyOf = (contractLine: ContractLine) =>
+                      (kind === 'contractor' ? contractLine.object : contractLine.contractor) ||
+                      'Не указано';
+                    const groupLines = sortedContractLines.filter(
+                      (contractLine) => groupKeyOf(contractLine) === line.name,
+                    );
+
+                    return (
+                      <Fragment key={line.name}>
+                        <tr
+                          className="cursor-pointer transition-colors hover:bg-surface-2/50"
+                          onClick={() => toggleGroup(line.name)}
+                        >
+                          <td className={cn(tdClass, 'font-medium text-ink')}>
+                            <div className="flex min-w-0 items-center gap-1">
+                              <Tooltip
+                                content={
+                                  expanded
+                                    ? `Свернуть договоры: ${line.name}`
+                                    : `Показать договоры: ${line.name}`
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  aria-expanded={expanded}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    toggleGroup(line.name);
+                                  }}
+                                  className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium text-ink transition-colors hover:text-accent"
+                                >
+                                  <ChevronDown
+                                    size={13}
+                                    className={cn(
+                                      'shrink-0 text-muted transition-transform duration-150',
+                                      expanded && 'rotate-180 text-accent',
+                                    )}
+                                  />
+                                  <span className="truncate">{line.name}</span>
+                                </button>
+                              </Tooltip>
+                              {onOpenEntity ? (
+                                <Tooltip content={`Открыть карточку: ${line.name}`}>
+                                  <button
+                                    type="button"
+                                    aria-label={`Открыть карточку: ${line.name}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      onOpenEntity(line.name);
+                                    }}
+                                    className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                                  >
+                                    <CounterpartyIcon size={13} />
+                                  </button>
+                                </Tooltip>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className={cn(tdClass, 'text-right tabular-nums')}>
+                            {formatNumber(line.contracts)}
+                          </td>
+                          <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                            {formatMoney(line.cost)}
+                          </td>
+                          <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
+                            {formatMoney(line.paid)}
+                          </td>
+                          <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
+                            {formatMoney(line.closed)}
+                          </td>
+                          <td
+                            className={cn(
+                              tdClass,
+                              'whitespace-nowrap text-right tabular-nums',
+                              line.toClose < 0 && 'font-medium text-warning',
+                            )}
+                          >
+                            {formatMoney(line.toClose)}
+                          </td>
+                        </tr>
+                        {expanded ? (
+                          <tr>
+                            <td colSpan={6} className="border-b border-line/60 bg-surface-2/30 p-0">
+                              <div className="p-3">
+                                {groupLines.length === 0 ? (
+                                  <p className="px-2 py-3 text-center text-[11px] text-muted">
+                                    Нет договоров
+                                  </p>
+                                ) : (
+                                  <div className="max-h-[360px] overflow-auto rounded-xl border border-line bg-surface">
+                                    <ContractLinesTable
+                                      lines={groupLines}
+                                      showCounterparty={false}
+                                      counterpartyLabel={counterpartyLabel}
+                                      sort={contractsSort.sort}
+                                      onSort={contractsSort.toggle}
+                                      onOpenContract={onOpenContract}
+                                      onOpenEntity={onOpenEntity}
+                                      kind={kind}
+                                      stickyHeader
+                                      minWidthClass="min-w-[720px]"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="max-h-[520px] overflow-auto">
+              <ContractLinesTable
+                lines={sortedContractLines}
+                showCounterparty
+                counterpartyLabel={counterpartyLabel}
+                sort={contractsSort.sort}
+                onSort={contractsSort.toggle}
+                onOpenContract={onOpenContract}
+                onOpenEntity={onOpenEntity}
+                kind={kind}
+                stickyHeader
+                minWidthClass="min-w-[860px]"
+              />
+            </div>
+          )}
         </CollapsibleStatsSection>
 
         <CollapsibleStatsSection
-          onOpenChange={(open) => handleSectionOpen('breakdown', open)}
-          title={breakdownTitle}
-          icon={kind === 'object' ? Users : MapPin}
-          tone="bg-info-soft text-info"
-          stats={breakdownStats}
-          loading={false}
-          empty={breakdownLines.length === 0}
-          columns={5}
-        >
-          <div className="overflow-hidden">
-            <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
-              <colgroup>
-                <col style={{ width: '24%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '16%' }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <SortableTh label={counterpartyLabel} sortKey="name" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} />
-                  <SortableTh label="Договоров" sortKey="contracts" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="Сумма" sortKey="cost" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="Оплачено" sortKey="paid" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="Закрыто" sortKey="closed" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
-                  <SortableTh label="К закрытию" sortKey="toClose" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
-                </tr>
-              </thead>
-              <tbody>
-                {sortedBreakdownLines.map((line) => (
-                  <tr key={line.name} className="transition-colors hover:bg-surface-2/50">
-                    <td className={cn(tdClass, 'font-medium text-ink')}>
-                      {onOpenEntity ? (
-                        <button
-                          type="button"
-                          title={`Открыть карточку: ${line.name}`}
-                          onClick={() => onOpenEntity(line.name)}
-                          className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                        >
-                          {line.name}
-                        </button>
-                      ) : (
-                        <div className="w-full truncate" title={line.name}>
-                          {line.name}
-                        </div>
-                      )}
-                    </td>
-                    <td className={cn(tdClass, 'text-right tabular-nums')}>
-                      {formatNumber(line.contracts)}
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
-                      {formatMoney(line.cost)}
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
-                      <div>{formatMoney(line.paid)}</div>
-                      <div className="text-[10px] text-muted">{formatPercent(line.paidShare)}</div>
-                    </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
-                      <div>{formatMoney(line.closed)}</div>
-                      <div className="text-[10px] text-muted">{formatPercent(line.closureShare)}</div>
-                    </td>
-                    <td
-                      className={cn(
-                        tdClass,
-                        'whitespace-nowrap text-right tabular-nums',
-                        line.toClose < 0 && 'font-medium text-warning',
-                      )}
-                    >
-                      {formatMoney(line.toClose)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CollapsibleStatsSection>
-
-        <CollapsibleStatsSection
-          onOpenChange={(open) => handleSectionOpen('payments', open)}
           title="Оплаты"
           icon={Banknote}
           tone="bg-warning-soft text-warning"
           stats={paymentStats}
           loading={relatedLoading}
           empty={relatedState === 'ready' && payments.length === 0}
-          columns={4}
+          columns={paymentColumns}
+          persistKey={`${uiKey}:section:payments`}
         >
           {relatedState === 'error' ? (
             <ErrorNotice
@@ -730,17 +869,13 @@ export function EntityDrawer({
                           {formatDate(row.date)}
                         </td>
                         <td className={tdClass}>
-                          <div className="w-full truncate" title={line?.contract}>
-                            {line?.contract || '—'}
-                          </div>
+                          <div className="w-full truncate">{line?.contract || '—'}</div>
                         </td>
                         <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
                           {formatMoney(row.amount)}
                         </td>
                         <td className={tdClass}>
-                          <div className="w-full truncate" title={row.purpose}>
-                            {row.purpose || '—'}
-                          </div>
+                          <div className="w-full truncate">{row.purpose || '—'}</div>
                         </td>
                         <td className={tdClass}>
                           {row.status ? (
@@ -759,7 +894,6 @@ export function EntityDrawer({
         </CollapsibleStatsSection>
 
         <CollapsibleStatsSection
-          onOpenChange={(open) => handleSectionOpen('closures', open)}
           title="Закрытия"
           icon={PieChart}
           tone="bg-success-soft text-success"
@@ -767,6 +901,9 @@ export function EntityDrawer({
           loading={relatedLoading}
           empty={relatedState === 'ready' && closings.length === 0}
           columns={4}
+          persistKey={`${uiKey}:section:closures`}
+          onOpenExternal={() => onOpenClosings(kind, name)}
+          openLabel={`Открыть закрытия в отдельной таблице: ${name}`}
         >
           {relatedState === 'error' ? (
             <ErrorNotice
@@ -850,10 +987,7 @@ export function EntityDrawer({
                   <tbody>
                     {displayedClosings.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={6}
-                          className="px-3 py-6 text-center text-xs text-muted"
-                        >
+                        <td colSpan={6} className="px-3 py-6 text-center text-xs text-muted">
                           Нет документов выбранных типов
                         </td>
                       </tr>
@@ -861,14 +995,33 @@ export function EntityDrawer({
                       displayedClosings.map((doc) => (
                         <tr key={doc.key} className="transition-colors hover:bg-surface-2/50">
                           <td className={tdClass}>
-                            <div className="w-full truncate font-medium text-ink" title={doc.contract}>
+                            <div className="w-full truncate font-medium text-ink">
                               {doc.contract}
                             </div>
                           </td>
                           <td className={tdClass}>
                             <Badge tone={doc.kind === 'КС2' ? 'accent' : 'info'}>{doc.kind}</Badge>
                           </td>
-                          <td className={cn(tdClass, 'font-medium text-ink')}>{doc.number || '—'}</td>
+                          <td className={cn(tdClass, 'font-medium')}>
+                            {doc.number ? (
+                              doc.link ? (
+                                <Tooltip content="Открыть документ в новой вкладке">
+                                  <a
+                                    href={doc.link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                                  >
+                                    {doc.number}
+                                  </a>
+                                </Tooltip>
+                              ) : (
+                                <span className="text-ink">{doc.number}</span>
+                              )
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
                             {formatDate(doc.date)}
                           </td>

@@ -131,6 +131,8 @@ export function normalizeUpd(payload: unknown): UpdRow[] {
       updNum: asString(raw.updNum),
       dateUpd: asString(raw.dateUpd),
       sumUpd: asNumber(raw.sumUpd),
+      payment: asString(raw.payment),
+      linkUrl: asString(raw.linkUrl),
     });
   }
 
@@ -211,6 +213,49 @@ export async function fetchContracts(signal?: AbortSignal): Promise<DogovorRow[]
 
 export async function fetchMeta(signal?: AbortSignal): Promise<QiurkMeta | null> {
   return normalizeMeta(await fetchJson('meta.json', signal));
+}
+
+let ks2Promise: Promise<Ks2Row[]> | null = null;
+let updPromise: Promise<UpdRow[]> | null = null;
+let oplatyPromise: Promise<OplataRow[]> | null = null;
+
+/** Кэшированная загрузка только оплат. */
+export function fetchOplatyCached(): Promise<OplataRow[]> {
+  if (!oplatyPromise) {
+    oplatyPromise = fetchJson('oplaty.json')
+      .then(normalizeOplaty)
+      .catch((error: unknown) => {
+        oplatyPromise = null;
+        throw error;
+      });
+  }
+  return oplatyPromise;
+}
+
+/** Кэшированная загрузка только КС2 — для страницы «Закрытия» без ожидания оплат. */
+export function fetchKs2Cached(): Promise<Ks2Row[]> {
+  if (!ks2Promise) {
+    ks2Promise = fetchJson('ks2.json')
+      .then(normalizeKs2)
+      .catch((error: unknown) => {
+        ks2Promise = null;
+        throw error;
+      });
+  }
+  return ks2Promise;
+}
+
+/** Кэшированная загрузка только УПД — для страницы «Закрытия» без ожидания оплат. */
+export function fetchUpdCached(): Promise<UpdRow[]> {
+  if (!updPromise) {
+    updPromise = fetchJson('upd.json')
+      .then(normalizeUpd)
+      .catch((error: unknown) => {
+        updPromise = null;
+        throw error;
+      });
+  }
+  return updPromise;
 }
 
 export interface RelatedLoadResult {

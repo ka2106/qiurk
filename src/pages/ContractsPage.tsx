@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { ArrowLeft } from 'lucide-react';
 import { ContractDrawer } from '../components/contracts/ContractDrawer';
 import { ContractsTable } from '../components/contracts/ContractsTable';
 import { EntityDrawer } from '../components/contracts/EntityDrawer';
@@ -10,6 +11,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { Tooltip } from '../components/ui/Tooltip';
 import {
   computeKpiFromSummary,
   countByStatus,
@@ -24,6 +26,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { useTableSettings } from '../hooks/useTableSettings';
 import { excludeCisObjects } from '../lib/cis';
+import { buildReturnCardTarget, type ReturnCardTarget } from '../lib/returnCard';
 
 function parseId(value: string | null): number | null {
   if (!value) return null;
@@ -179,7 +182,10 @@ export function ContractsPage() {
   const selectedContractor = params.get('contractorCard');
   const currentCardOpen =
     selectedIdA !== null || Boolean(selectedObject) || Boolean(selectedContractor);
-  const cardDepth = (location.state as { cardDepth?: number } | null)?.cardDepth ?? 0;
+  const locationState = location.state as
+    | { cardDepth?: number; returnToCard?: ReturnCardTarget }
+    | null;
+  const cardDepth = locationState?.cardDepth ?? 0;
   const nextCardDepth = currentCardOpen ? Math.max(cardDepth, 1) + 1 : 1;
   const canGoBack = currentCardOpen && cardDepth > 1;
   const goBack = useCallback(() => navigate(-1), [navigate]);
@@ -196,10 +202,10 @@ export function ContractsPage() {
           updated.set('row', String(idH));
           return updated;
         },
-        { state: { cardDepth: nextCardDepth } },
+        { state: { ...locationState, cardDepth: nextCardDepth } },
       );
     },
-    [setParams, nextCardDepth],
+    [setParams, nextCardDepth, locationState],
   );
 
   const openObject = useCallback(
@@ -213,10 +219,10 @@ export function ContractsPage() {
           updated.set('objectCard', value);
           return updated;
         },
-        { state: { cardDepth: nextCardDepth } },
+        { state: { ...locationState, cardDepth: nextCardDepth } },
       );
     },
-    [setParams, nextCardDepth],
+    [setParams, nextCardDepth, locationState],
   );
 
   const closeObject = useCallback(() => {
@@ -226,9 +232,9 @@ export function ContractsPage() {
         updated.delete('objectCard');
         return updated;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
-  }, [setParams]);
+  }, [setParams, location.state]);
 
   const openContractor = useCallback(
     (value: string) => {
@@ -241,10 +247,10 @@ export function ContractsPage() {
           updated.set('contractorCard', value);
           return updated;
         },
-        { state: { cardDepth: nextCardDepth } },
+        { state: { ...locationState, cardDepth: nextCardDepth } },
       );
     },
-    [setParams, nextCardDepth],
+    [setParams, nextCardDepth, locationState],
   );
 
   const closeContractor = useCallback(() => {
@@ -254,9 +260,9 @@ export function ContractsPage() {
         updated.delete('contractorCard');
         return updated;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
-  }, [setParams]);
+  }, [setParams, location.state]);
 
   const closeContract = useCallback(() => {
     setParams(
@@ -266,9 +272,51 @@ export function ContractsPage() {
         updated.delete('row');
         return updated;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
-  }, [setParams]);
+  }, [setParams, location.state]);
+
+  const toggleObjectFilter = useCallback(
+    (value: string) => {
+      patch({
+        objects: objects.includes(value)
+          ? objects.filter((item) => item !== value)
+          : [...objects, value],
+      });
+    },
+    [objects, patch],
+  );
+
+  const toggleContractorFilter = useCallback(
+    (value: string) => {
+      patch({
+        contractors: contractors.includes(value)
+          ? contractors.filter((item) => item !== value)
+          : [...contractors, value],
+      });
+    },
+    [contractors, patch],
+  );
+
+  const openEntityContracts = useCallback(
+    (kind: 'contractor' | 'object', value: string) => {
+      const key = kind === 'object' ? 'object' : 'contractor';
+      navigate(`/contracts?${key}=${encodeURIComponent(value)}`, {
+        state: { returnToCard: buildReturnCardTarget(kind, value) },
+      });
+    },
+    [navigate],
+  );
+
+  const openEntityClosings = useCallback(
+    (kind: 'contractor' | 'object', value: string) => {
+      const key = kind === 'object' ? 'object' : 'contractor';
+      navigate(`/closings?${key}=${encodeURIComponent(value)}`, {
+        state: { returnToCard: buildReturnCardTarget(kind, value) },
+      });
+    },
+    [navigate],
+  );
 
   if (contractsState === 'loading') {
     return <ContractsSkeleton />;
@@ -291,12 +339,34 @@ export function ContractsPage() {
     );
   }
 
+  const backToCard =
+    locationState?.returnToCard ??
+    (objects.length === 1
+      ? buildReturnCardTarget('object', objects[0])
+      : contractors.length === 1
+        ? buildReturnCardTarget('contractor', contractors[0])
+        : null);
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Реестр"
         title="Договоры"
-        description="Все строки выгрузки с фильтрами по объекту, подрядчику и статусу. Клик по объекту или подрядчику сортирует таблицу, по строке — открывает карточку договора с КС2, УПД и оплатами."
+        actions={
+          backToCard ? (
+            <Tooltip content={backToCard.title}>
+              <Button
+                size="sm"
+                onClick={() => navigate(backToCard.to)}
+                aria-label={backToCard.title}
+                className="border-accent/35 bg-accent-soft/60 text-accent hover:border-accent/55 hover:bg-accent-soft"
+              >
+                <ArrowLeft size={14} />
+                {backToCard.label}
+              </Button>
+            </Tooltip>
+          ) : undefined
+        }
       />
 
       {summaryState === 'error' ? (
@@ -336,9 +406,13 @@ export function ContractsPage() {
           total={pricedContracts.length}
           closedByIdA={closedByIdA}
           selectedRowId={selectedIdH ?? undefined}
+          selectedObjects={objects}
+          selectedContractors={contractors}
           onOpen={openContract}
           onOpenObject={openObject}
           onOpenContractor={openContractor}
+          onToggleObjectFilter={toggleObjectFilter}
+          onToggleContractorFilter={toggleContractorFilter}
           settings={tableSettings}
         />
       </Card>
@@ -360,6 +434,8 @@ export function ContractsPage() {
         onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
         onOpenEntity={openContractor}
+        onOpenContracts={openEntityContracts}
+        onOpenClosings={openEntityClosings}
       />
       <EntityDrawer
         key={selectedContractor ? `contractor:${selectedContractor}` : 'contractor:none'}
@@ -369,6 +445,8 @@ export function ContractsPage() {
         onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
         onOpenEntity={openObject}
+        onOpenContracts={openEntityContracts}
+        onOpenClosings={openEntityClosings}
       />
     </div>
   );

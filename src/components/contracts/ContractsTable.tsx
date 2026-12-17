@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -7,6 +7,7 @@ import {
   sortFn_alphanumeric,
   sortFn_basic,
   sortFn_datetime,
+  sortFn_text,
   tableFeatures,
   useTable,
   type SortingState,
@@ -19,6 +20,7 @@ import { cn } from '../../lib/cn';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 import { extractLinks, stripLinks } from '../../lib/links';
 import { EmptyState } from '../ui/Feedback';
+import { Tooltip } from '../ui/Tooltip';
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -27,6 +29,7 @@ const features = tableFeatures({
     alphanumeric: sortFn_alphanumeric,
     basic: sortFn_basic,
     datetime: sortFn_datetime,
+    text: sortFn_text,
   },
 });
 
@@ -37,10 +40,13 @@ const columnHelper = createColumnHelper<typeof features, ContractTableRow>();
 const numericColumns = new Set(['cost', 'paid', 'closed', 'toClose']);
 
 function createColumns(
-  onSortColumn: (columnId: 'object' | 'contractor') => void,
   onOpen: (idA: number, idH: number) => void,
   onOpenObject: (value: string) => void,
   onOpenContractor: (value: string) => void,
+  onToggleObjectFilter: (value: string) => void,
+  onToggleContractorFilter: (value: string) => void,
+  selectedObjects: string[],
+  selectedContractors: string[],
 ) {
   return columnHelper.columns([
     columnHelper.accessor('idA', {
@@ -50,18 +56,20 @@ function createColumns(
       cell: (info) => {
         const row = info.row.original;
         return (
-          <button
-            type="button"
-            title="Открыть карточку договора"
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpen(row.idA, row.idH);
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-            className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          >
-            {info.getValue()}
-          </button>
+          <Tooltip content="Открыть карточку договора">
+            <button
+              type="button"
+              aria-label={`Открыть карточку договора ${row.idA}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen(row.idA, row.idH);
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              {info.getValue()}
+            </button>
+          </Tooltip>
         );
       },
     }),
@@ -70,33 +78,54 @@ function createColumns(
       cell: (info) => {
         const value = info.getValue();
         if (!value) return <span className="text-muted">—</span>;
+        const activeFilter = selectedObjects.includes(value);
         return (
           <div className="flex min-w-0 items-center gap-1">
-            <button
-              type="button"
-              title={`Сортировать по объекту: ${value}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSortColumn('object');
-              }}
-              onKeyDown={(event) => event.stopPropagation()}
-              className="min-w-0 flex-1 truncate text-left text-[12px] font-semibold text-ink transition-colors hover:text-accent"
+            <Tooltip
+              content={
+                activeFilter
+                  ? `Снять фильтр по объекту: ${value}`
+                  : `Фильтровать по объекту: ${value}`
+              }
             >
-              {value}
-            </button>
-            <button
-              type="button"
-              aria-label={`Открыть карточку объекта: ${value}`}
-              title="Карточка объекта"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpenObject(value);
-              }}
-              onKeyDown={(event) => event.stopPropagation()}
-              className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <MapPin size={13} />
-            </button>
+              <button
+                type="button"
+                aria-pressed={activeFilter}
+                aria-label={
+                  activeFilter
+                    ? `Убрать фильтр по объекту: ${value}`
+                    : `Фильтровать по объекту: ${value}`
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleObjectFilter(value);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className={cn(
+                  'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12px] font-semibold transition-colors hover:text-accent',
+                  activeFilter ? 'text-accent' : 'text-ink',
+                )}
+              >
+                {activeFilter ? (
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+                ) : null}
+                <span className="truncate">{value}</span>
+              </button>
+            </Tooltip>
+            <Tooltip content="Карточка объекта">
+              <button
+                type="button"
+                aria-label={`Открыть карточку объекта: ${value}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenObject(value);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <MapPin size={13} />
+              </button>
+            </Tooltip>
           </div>
         );
       },
@@ -104,7 +133,7 @@ function createColumns(
     columnHelper.accessor('work', {
       header: 'Работа',
       cell: (info) => (
-        <div className="truncate text-[12px] leading-5 text-ink-soft" title={info.getValue()}>
+        <div className="truncate text-[12px] leading-5 text-ink-soft">
           {info.getValue() || '—'}
         </div>
       ),
@@ -114,33 +143,54 @@ function createColumns(
       cell: (info) => {
         const value = info.getValue();
         if (!value) return <span className="text-muted">—</span>;
+        const activeFilter = selectedContractors.includes(value);
         return (
           <div className="flex min-w-0 items-center gap-1">
-            <button
-              type="button"
-              title={`Сортировать по подрядчику: ${value}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSortColumn('contractor');
-              }}
-              onKeyDown={(event) => event.stopPropagation()}
-              className="min-w-0 flex-1 truncate text-left text-[12px] leading-5 text-ink-soft transition-colors hover:text-accent"
+            <Tooltip
+              content={
+                activeFilter
+                  ? `Снять фильтр по подрядчику: ${value}`
+                  : `Фильтровать по подрядчику: ${value}`
+              }
             >
-              {value}
-            </button>
-            <button
-              type="button"
-              aria-label={`Открыть карточку подрядчика: ${value}`}
-              title="Карточка подрядчика"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpenContractor(value);
-              }}
-              onKeyDown={(event) => event.stopPropagation()}
-              className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <Building2 size={13} />
-            </button>
+              <button
+                type="button"
+                aria-pressed={activeFilter}
+                aria-label={
+                  activeFilter
+                    ? `Убрать фильтр по подрядчику: ${value}`
+                    : `Фильтровать по подрядчику: ${value}`
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleContractorFilter(value);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className={cn(
+                  'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12px] leading-5 transition-colors hover:text-accent',
+                  activeFilter ? 'text-accent' : 'text-ink-soft',
+                )}
+              >
+                {activeFilter ? (
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+                ) : null}
+                <span className="truncate">{value}</span>
+              </button>
+            </Tooltip>
+            <Tooltip content="Карточка подрядчика">
+              <button
+                type="button"
+                aria-label={`Открыть карточку подрядчика: ${value}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenContractor(value);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <Building2 size={13} />
+              </button>
+            </Tooltip>
           </div>
         );
       },
@@ -157,7 +207,6 @@ function createColumns(
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              title={label}
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
               className="block truncate text-[12px] font-medium text-accent underline decoration-accent/35 underline-offset-2 transition-colors hover:text-accent-hover hover:decoration-accent"
@@ -170,32 +219,28 @@ function createColumns(
 
         const links = extractLinks(value);
         if (links.length === 0) {
-          return (
-            <div className="truncate text-[12px] text-ink-soft" title={value}>
-              {value}
-            </div>
-          );
+          return <div className="truncate text-[12px] text-ink-soft">{value}</div>;
         }
 
         const text = stripLinks(value);
 
         return (
-          <div className="min-w-0" title={value}>
+          <div className="min-w-0">
             {text ? <div className="truncate text-[12px] text-ink-soft">{text}</div> : null}
             <div className="flex flex-wrap gap-x-2">
               {links.map((url, index) => (
-                <a
-                  key={`${url}-${index}`}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={url}
-                  onClick={(event) => event.stopPropagation()}
-                  onKeyDown={(event) => event.stopPropagation()}
-                  className="text-[11px] font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
-                >
-                  Ссылка{links.length > 1 ? ` ${index + 1}` : ''}
-                </a>
+                <Tooltip key={`${url}-${index}`} content="Открыть ссылку в новой вкладке">
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    className="text-[11px] font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                  >
+                    Ссылка{links.length > 1 ? ` ${index + 1}` : ''}
+                  </a>
+                </Tooltip>
               ))}
             </div>
           </div>
@@ -232,15 +277,16 @@ function createColumns(
         const overspent = paid !== null && cost !== null && paid > cost;
 
         return (
-          <span
-            className={cn(
-              'whitespace-nowrap text-[12px] tabular-nums',
-              overspent ? 'font-semibold text-warning' : 'text-ink-soft',
-            )}
-            title={overspent ? 'Оплачено больше стоимости договора' : undefined}
-          >
-            {formatMoney(paid)}
-          </span>
+          <Tooltip content={overspent ? 'Оплачено больше стоимости договора' : ''}>
+            <span
+              className={cn(
+                'whitespace-nowrap text-[12px] tabular-nums',
+                overspent ? 'font-semibold text-warning' : 'text-ink-soft',
+              )}
+            >
+              {formatMoney(paid)}
+            </span>
+          </Tooltip>
         );
       },
     }),
@@ -261,15 +307,16 @@ function createColumns(
       cell: (info) => {
         const value = info.getValue();
         return (
-          <span
-            className={cn(
-              'whitespace-nowrap text-[12px] tabular-nums',
-              value < 0 ? 'font-semibold text-warning' : 'text-ink-soft',
-            )}
-            title={value < 0 ? 'Закрыто больше, чем оплачено' : undefined}
-          >
-            {formatMoney(value)}
-          </span>
+          <Tooltip content={value < 0 ? 'Закрыто больше, чем оплачено' : ''}>
+            <span
+              className={cn(
+                'whitespace-nowrap text-[12px] tabular-nums',
+                value < 0 ? 'font-semibold text-warning' : 'text-ink-soft',
+              )}
+            >
+              {formatMoney(value)}
+            </span>
+          </Tooltip>
         );
       },
     }),
@@ -279,21 +326,22 @@ function createColumns(
       cell: (info) => {
         const row = info.row.original;
         return (
-          <button
-            type="button"
-            aria-label={`Открыть договор ${row.contract || row.idA}`}
-            title="Открыть карточку договора"
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpen(row.idA, row.idH);
-            }}
-            className="mx-auto grid size-7 place-items-center rounded-lg border border-line bg-surface-2/70 text-muted shadow-sm transition-all duration-150 hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40 group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent"
-          >
-            <ChevronRight
-              size={15}
-              className="transition-transform duration-150 group-hover:translate-x-0.5"
-            />
-          </button>
+          <Tooltip content="Открыть карточку договора">
+            <button
+              type="button"
+              aria-label={`Открыть договор ${row.contract || row.idA}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen(row.idA, row.idH);
+              }}
+              className="mx-auto grid size-7 place-items-center rounded-lg border border-line bg-surface-2/70 text-muted shadow-sm transition-all duration-150 hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40 group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent"
+            >
+              <ChevronRight
+                size={15}
+                className="transition-transform duration-150 group-hover:translate-x-0.5"
+              />
+            </button>
+          </Tooltip>
         );
       },
     }),
@@ -325,9 +373,13 @@ export interface ContractsTableProps {
   total: number;
   closedByIdA: ReadonlyMap<number, number>;
   selectedRowId?: number;
+  selectedObjects: string[];
+  selectedContractors: string[];
   onOpen: (idA: number, idH: number) => void;
   onOpenObject: (value: string) => void;
   onOpenContractor: (value: string) => void;
+  onToggleObjectFilter: (value: string) => void;
+  onToggleContractorFilter: (value: string) => void;
   settings: TableSettings;
 }
 
@@ -336,9 +388,13 @@ export function ContractsTable({
   total,
   closedByIdA,
   selectedRowId,
+  selectedObjects,
+  selectedContractors,
   onOpen,
   onOpenObject,
   onOpenContractor,
+  onToggleObjectFilter,
+  onToggleContractorFilter,
   settings,
 }: ContractsTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -346,23 +402,32 @@ export function ContractsTable({
   const { density, hiddenColumns } = settings;
   const rowHeight = density === 'compact' ? 44 : 54;
 
-  const handleSortColumn = useCallback((columnId: 'object' | 'contractor') => {
-    setSorting((previous) => {
-      const current = previous[0];
-      if (current?.id === columnId) return [{ id: columnId, desc: !current.desc }];
-      return [{ id: columnId, desc: false }];
-    });
-  }, []);
-
   const columns = useMemo(
     () =>
-      createColumns(handleSortColumn, onOpen, onOpenObject, onOpenContractor).filter((column) => {
+      createColumns(
+        onOpen,
+        onOpenObject,
+        onOpenContractor,
+        onToggleObjectFilter,
+        onToggleContractorFilter,
+        selectedObjects,
+        selectedContractors,
+      ).filter((column) => {
         const def = column as { id?: string; accessorKey?: unknown };
         const columnId =
           def.id ?? (typeof def.accessorKey === 'string' ? def.accessorKey : undefined);
         return !columnId || !hiddenColumns.has(columnId);
       }),
-    [handleSortColumn, onOpen, onOpenObject, onOpenContractor, hiddenColumns],
+    [
+      onOpen,
+      onOpenObject,
+      onOpenContractor,
+      onToggleObjectFilter,
+      onToggleContractorFilter,
+      selectedObjects,
+      selectedContractors,
+      hiddenColumns,
+    ],
   );
 
   const minTableWidth = columns.reduce((sum, column) => {
@@ -420,7 +485,8 @@ export function ContractsTable({
           Клик по строке открывает карточку договора
         </span>
         <span className="hidden md:inline">
-          Клик по объекту или подрядчику — сортировка · иконка рядом — карточка
+          Клик по объекту или подрядчику — фильтр · иконка рядом — карточка · сортировка — по
+          заголовку столбца
         </span>
       </div>
 

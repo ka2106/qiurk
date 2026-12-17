@@ -10,6 +10,7 @@ import {
   type StatusGroup,
 } from '../../lib/status';
 import { MultiSelect } from '../ui/MultiSelect';
+import { Tooltip } from '../ui/Tooltip';
 
 export interface TableStatsProps {
   stats: TableRowStats;
@@ -42,15 +43,16 @@ function StatusTile({
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          title={`Статус: ${STATUS_FILTER_LABELS[status]} — нажмите для выбора`}
-          className={cn(
-            'group flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface/85 px-3 py-2.5 text-left shadow-sm transition-all duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-card data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
-            isDefault ? 'border-line/70' : 'border-accent/50 bg-accent-soft/30',
-          )}
-        >
+      <Tooltip content={`Статус: ${STATUS_FILTER_LABELS[status]} — нажмите для выбора`}>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            aria-label={`Статус: ${STATUS_FILTER_LABELS[status]} — нажмите для выбора`}
+            className={cn(
+              'group flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface/85 px-3 py-2.5 text-left shadow-sm transition-all duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-card data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
+              isDefault ? 'border-line/70' : 'border-accent/50 bg-accent-soft/30',
+            )}
+          >
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
             <FileText size={15} />
           </span>
@@ -65,12 +67,13 @@ function StatusTile({
               {STATUS_FILTER_LABELS[status]}
             </span>
           </span>
-          <ChevronDown
-            size={15}
-            className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
-          />
-        </button>
-      </Popover.Trigger>
+            <ChevronDown
+              size={15}
+              className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
+            />
+          </button>
+        </Popover.Trigger>
+      </Tooltip>
       <Popover.Portal>
         <Popover.Content
           align="start"

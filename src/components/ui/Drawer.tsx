@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from './Button';
+import { Tooltip } from './Tooltip';
 import { cn } from '../../lib/cn';
 
 export interface DrawerProps {
@@ -9,7 +10,7 @@ export interface DrawerProps {
   onClose: () => void;
   title: ReactNode;
   subtitle?: ReactNode;
-  expanded?: boolean;
+  size?: 'compact' | 'wide';
   onBack?: () => void;
   children: ReactNode;
 }
@@ -19,7 +20,7 @@ export function Drawer({
   onClose,
   title,
   subtitle,
-  expanded = false,
+  size = 'compact',
   onBack,
   children,
 }: DrawerProps) {
@@ -91,21 +92,22 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'relative flex h-full w-full animate-drawer-in flex-col border-l border-line bg-surface shadow-pop transition-[max-width] duration-300 ease-out',
-          expanded ? 'max-w-[min(96vw,1560px)]' : 'max-w-[900px]',
+          'relative flex h-full w-full animate-drawer-in flex-col border-l border-line bg-surface shadow-pop',
+          size === 'wide' ? 'max-w-[min(96vw,1100px)]' : 'max-w-[900px]',
         )}
       >
-        <header className="flex items-start gap-2 border-b border-line px-4 py-4 sm:px-6">
+        <header className="flex min-h-16 items-center gap-2 border-b border-line px-4 py-3 sm:px-6">
           {onBack ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onBack}
-              aria-label="Вернуться к предыдущей карточке"
-              title="Вернуться к предыдущей карточке"
-            >
-              <ArrowLeft size={18} />
-            </Button>
+            <Tooltip content="Вернуться к предыдущей карточке">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onBack}
+                aria-label="Вернуться к предыдущей карточке"
+              >
+                <ArrowLeft size={18} />
+              </Button>
+            </Tooltip>
           ) : null}
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="truncate text-base font-semibold text-ink">

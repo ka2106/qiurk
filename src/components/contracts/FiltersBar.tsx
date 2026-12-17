@@ -9,6 +9,7 @@ import { STATUS_FILTER_LABELS } from '../../lib/status';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Controls';
 import { DatePicker } from '../ui/DatePicker';
+import { Tooltip } from '../ui/Tooltip';
 import { TableSettingsControls } from './TableSettingsControls';
 
 const costFilterFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -169,7 +170,7 @@ export function FiltersBar({
               ref={searchRef}
               type="search"
               icon={<Search size={16} />}
-              placeholder="id, объект, работа, договор, подрядчик…"
+              placeholder=""
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
               trailing={
@@ -257,20 +258,20 @@ export function FiltersBar({
               Применено
             </span>
             {activeChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                aria-label={`Убрать фильтр ${chip.label}`}
-                title={`Убрать фильтр: ${chip.label}`}
-                onClick={chip.onRemove}
-                className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft/70 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/60 hover:bg-accent-soft"
-              >
-                <span className="max-w-[220px] truncate">{chip.label}</span>
-                <X
-                  size={12}
-                  className="shrink-0 text-accent/70 transition-colors group-hover:text-accent"
-                />
-              </button>
+              <Tooltip key={chip.key} content={`Убрать фильтр: ${chip.label}`}>
+                <button
+                  type="button"
+                  aria-label={`Убрать фильтр ${chip.label}`}
+                  onClick={chip.onRemove}
+                  className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft/70 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/60 hover:bg-accent-soft"
+                >
+                  <span className="max-w-[220px] truncate">{chip.label}</span>
+                  <X
+                    size={12}
+                    className="shrink-0 text-accent/70 transition-colors group-hover:text-accent"
+                  />
+                </button>
+              </Tooltip>
             ))}
           </div>
         ) : null}

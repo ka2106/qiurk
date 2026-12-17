@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { Meter } from '../components/ui/Meter';
+import { Tooltip } from '../components/ui/Tooltip';
 import {
   aggregateByEntity,
   type EntitySummaryRow,
@@ -15,6 +16,7 @@ import {
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { excludeCisObjects } from '../lib/cis';
+import { buildReturnCardTarget } from '../lib/returnCard';
 import { cn } from '../lib/cn';
 import {
   formatMoney,
@@ -43,14 +45,15 @@ function ObjectCard({
   return (
     <Card className="flex flex-col gap-3 p-4 transition-shadow hover:shadow-pop">
       <div className="flex items-start justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onOpenObject(row.name)}
-          title={`Открыть карточку объекта: ${row.name}`}
-          className="min-w-0 truncate text-left text-[14px] font-semibold text-ink transition-colors hover:text-accent hover:underline"
-        >
-          {row.name}
-        </button>
+        <Tooltip content={`Открыть карточку объекта: ${row.name}`}>
+          <button
+            type="button"
+            onClick={() => onOpenObject(row.name)}
+            className="min-w-0 truncate text-left text-[14px] font-semibold text-ink transition-colors hover:text-accent hover:underline"
+          >
+            {row.name}
+          </button>
+        </Tooltip>
         <Badge tone="accent" className="shrink-0 whitespace-nowrap">
           {formatNumber(row.contracts)} {plural(row.contracts, 'дог.', 'дог.', 'дог.')}
         </Badge>
@@ -60,33 +63,35 @@ function ObjectCard({
         <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
           Сумма договоров
         </p>
-        <p
-          className="mt-0.5 text-[19px] font-semibold leading-tight tabular-nums text-ink"
-          title={formatMoney(row.cost)}
-        >
-          {formatMoneyCompact(row.cost)}
-        </p>
+        <Tooltip content={formatMoney(row.cost)}>
+          <p className="mt-0.5 w-fit text-[19px] font-semibold leading-tight tabular-nums text-ink">
+            {formatMoneyCompact(row.cost)}
+          </p>
+        </Tooltip>
       </div>
 
       <div className="space-y-2.5">
         <div>
           <div className="flex items-baseline justify-between gap-2 text-[11px]">
             <span className="text-muted">Оплачено</span>
-            <span className="truncate tabular-nums text-ink-soft" title={formatMoney(row.paid)}>
-              {formatMoneyCompact(row.paid)} · {formatPercent(row.paidShare)}
-            </span>
+            <Tooltip content={formatMoney(row.paid)}>
+              <span className="truncate tabular-nums text-ink-soft">
+                {formatMoneyCompact(row.paid)} · {formatPercent(row.paidShare)}
+              </span>
+            </Tooltip>
           </div>
           <Meter value={row.paidShare} className="mt-1" />
         </div>
         <div>
           <div className="flex items-baseline justify-between gap-2 text-[11px]">
             <span className="text-muted">Закрыто</span>
-            <span
-              className="truncate tabular-nums text-ink-soft"
-              title={`${formatMoney(row.closedSum)} · ${formatPercent(row.closureShare)} от оплат`}
+            <Tooltip
+              content={`${formatMoney(row.closedSum)} · ${formatPercent(row.closureShare)} от оплат`}
             >
-              {formatMoneyCompact(row.closedSum)} · {formatPercent(row.closureShare)}
-            </span>
+              <span className="truncate tabular-nums text-ink-soft">
+                {formatMoneyCompact(row.closedSum)} · {formatPercent(row.closureShare)}
+              </span>
+            </Tooltip>
           </div>
           <Meter value={row.closureShare} className="mt-1" barClassName="bg-success" />
         </div>
@@ -95,24 +100,26 @@ function ObjectCard({
       <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-[12px]">
         <span className="text-muted">
           К закрытию{' '}
-          <span
-            className={cn(
-              'ml-1 font-medium tabular-nums',
-              row.remainder < 0 ? 'text-warning' : 'text-ink',
-            )}
-            title={formatMoney(row.remainder)}
-          >
-            {formatMoneyCompact(row.remainder)}
-          </span>
+          <Tooltip content={formatMoney(row.remainder)}>
+            <span
+              className={cn(
+                'ml-1 font-medium tabular-nums',
+                row.remainder < 0 ? 'text-warning' : 'text-ink',
+              )}
+            >
+              {formatMoneyCompact(row.remainder)}
+            </span>
+          </Tooltip>
         </span>
-        <Link
-          to={contractsLink('object', row.name)}
-          title={`Открыть договоры объекта: ${row.name}`}
-          className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-accent transition-colors hover:underline"
-        >
-          Договоры
-          <ChevronRight size={12} />
-        </Link>
+        <Tooltip content={`Открыть договоры объекта: ${row.name}`}>
+          <Link
+            to={contractsLink('object', row.name)}
+            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-accent transition-colors hover:underline"
+          >
+            Договоры
+            <ChevronRight size={12} />
+          </Link>
+        </Tooltip>
       </div>
     </Card>
   );
@@ -148,24 +155,26 @@ function SortableTh({
       className={cn(thClass, alignRight && 'text-right')}
       aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
     >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        title={`Сортировать: ${label}`}
-        className={cn(
-          'inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors hover:text-ink',
-          active ? 'text-accent' : 'text-muted',
-        )}
-      >
-        {label}
-        {active ? (
-          sort.desc ? (
-            <ChevronDown size={13} className="shrink-0" />
-          ) : (
-            <ChevronUp size={13} className="shrink-0" />
-          )
-        ) : null}
-      </button>
+      <Tooltip content={`Сортировать: ${label}`}>
+        <button
+          type="button"
+          onClick={() => onSort(sortKey)}
+          aria-label={`Сортировать: ${label}`}
+          className={cn(
+            'inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors hover:text-ink',
+            active ? 'text-accent' : 'text-muted',
+          )}
+        >
+          {label}
+          {active ? (
+            sort.desc ? (
+              <ChevronDown size={13} className="shrink-0" />
+            ) : (
+              <ChevronUp size={13} className="shrink-0" />
+            )
+          ) : null}
+        </button>
+      </Tooltip>
     </th>
   );
 }
@@ -269,31 +278,34 @@ function EntitySummaryTable({
             <tr key={row.name} className="transition-colors hover:bg-surface-2/60">
               <td className={tdClass}>
                 {kind === 'contractor' && onOpenContractor ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenContractor(row.name)}
-                    title={`Открыть карточку подрядчика: ${row.name}`}
-                    className="block max-w-[340px] truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                  >
-                    {row.name}
-                  </button>
+                  <Tooltip content={`Открыть карточку подрядчика: ${row.name}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenContractor(row.name)}
+                      className="block max-w-[340px] truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
+                    >
+                      {row.name}
+                    </button>
+                  </Tooltip>
                 ) : kind === 'object' && onOpenObject ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenObject(row.name)}
-                    title={`Открыть карточку объекта: ${row.name}`}
-                    className="block max-w-[340px] truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                  >
-                    {row.name}
-                  </button>
+                  <Tooltip content={`Открыть карточку объекта: ${row.name}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenObject(row.name)}
+                      className="block max-w-[340px] truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
+                    >
+                      {row.name}
+                    </button>
+                  </Tooltip>
                 ) : (
-                  <Link
-                    to={contractsLink(kind, row.name)}
-                    title={`Открыть договоры: ${row.name}`}
-                    className="block max-w-[340px] truncate font-medium text-ink transition-colors hover:text-accent hover:underline"
-                  >
-                    {row.name}
-                  </Link>
+                  <Tooltip content={`Открыть договоры: ${row.name}`}>
+                    <Link
+                      to={contractsLink(kind, row.name)}
+                      className="block max-w-[340px] truncate font-medium text-ink transition-colors hover:text-accent hover:underline"
+                    >
+                      {row.name}
+                    </Link>
+                  </Tooltip>
                 )}
               </td>
               <td className={cn(tdClass, 'text-right tabular-nums')}>
@@ -391,6 +403,20 @@ export function EntitiesPage() {
   const openContract = (idA: number, idH: number) => {
     navigate(`/contracts?contract=${idA}&row=${idH}`, {
       state: { cardDepth: nextCardDepth },
+    });
+  };
+
+  const openEntityContracts = (kind: 'contractor' | 'object', value: string) => {
+    const key = kind === 'object' ? 'object' : 'contractor';
+    navigate(`/contracts?${key}=${encodeURIComponent(value)}`, {
+      state: { returnToCard: buildReturnCardTarget(kind, value) },
+    });
+  };
+
+  const openEntityClosings = (kind: 'contractor' | 'object', value: string) => {
+    const key = kind === 'object' ? 'object' : 'contractor';
+    navigate(`/closings?${key}=${encodeURIComponent(value)}`, {
+      state: { returnToCard: buildReturnCardTarget(kind, value) },
     });
   };
 
@@ -562,6 +588,8 @@ export function EntitiesPage() {
         onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
         onOpenEntity={openContractor}
+        onOpenContracts={openEntityContracts}
+        onOpenClosings={openEntityClosings}
       />
       <EntityDrawer
         key={selectedContractor ? `contractor:${selectedContractor}` : 'contractor:none'}
@@ -571,6 +599,8 @@ export function EntitiesPage() {
         onBack={canGoBack ? goBack : undefined}
         onOpenContract={openContract}
         onOpenEntity={openObject}
+        onOpenContracts={openEntityContracts}
+        onOpenClosings={openEntityClosings}
       />
     </div>
   );

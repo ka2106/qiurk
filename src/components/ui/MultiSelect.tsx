@@ -4,6 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { Check, ChevronDown, Search, X, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { controlClass } from './Controls';
+import { Tooltip } from './Tooltip';
 
 export interface MultiSelectTile {
   icon: LucideIcon;
@@ -61,77 +62,89 @@ export function MultiSelect({
         if (!nextOpen) setQuery('');
       }}
     >
-      <Popover.Trigger asChild>
-        {tile ? (
-          <button
-            type="button"
-            title={
-              selected.length > 0
-                ? `${tile.label}: ${selected.join(', ')}`
-                : `${tile.label}: нажмите для выбора`
-            }
-            className={cn(
-              'group flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface/85 px-3 py-2.5 text-left shadow-sm transition-all duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-card data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
-              selected.length > 0 ? 'border-accent/50 bg-accent-soft/30' : 'border-line/70',
-            )}
-          >
-            {TileIcon ? (
-              <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', tile.tone)}>
-                <TileIcon size={15} />
-              </span>
-            ) : null}
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-                  {tile.label}
+      {tile ? (
+        <Tooltip
+          content={
+            selected.length > 0
+              ? `${tile.label}: ${selected.join(', ')}`
+              : `${tile.label}: нажмите для выбора`
+          }
+        >
+          <Popover.Trigger asChild>
+            <button
+              type="button"
+              aria-label={
+                selected.length > 0
+                  ? `${tile.label}: ${selected.join(', ')}`
+                  : `${tile.label}: нажмите для выбора`
+              }
+              className={cn(
+                'group flex h-full w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface/85 px-3 py-2.5 text-left shadow-sm transition-all duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-card data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
+                selected.length > 0 ? 'border-accent/50 bg-accent-soft/30' : 'border-line/70',
+              )}
+            >
+              {TileIcon ? (
+                <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', tile.tone)}>
+                  <TileIcon size={15} />
                 </span>
-                {selected.length > 0 ? (
-                  <span className="rounded-full bg-accent px-1.5 text-[9px] font-semibold leading-4 text-on-accent">
+              ) : null}
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    {tile.label}
+                  </span>
+                  {selected.length > 0 ? (
+                    <span className="rounded-full bg-accent px-1.5 text-[9px] font-semibold leading-4 text-on-accent">
+                      {selected.length}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block truncate whitespace-nowrap text-[16px] font-semibold leading-tight tabular-nums text-ink">
+                  {tile.value}
+                </span>
+                <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted">
+                  {selected.length > 0
+                    ? selected.length === 1
+                      ? selected[0]
+                      : `выбрано: ${selected.length}`
+                    : tile.hint ?? '\u00A0'}
+                </span>
+              </span>
+              <ChevronDown
+                size={15}
+                className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
+              />
+            </button>
+          </Popover.Trigger>
+        </Tooltip>
+      ) : (
+        <Tooltip content={selected.length > 0 ? selected.join(', ') : placeholder}>
+          <Popover.Trigger asChild>
+            <button
+              type="button"
+              aria-label={selected.length > 0 ? selected.join(', ') : placeholder}
+              className={cn(
+                controlClass,
+                'group flex cursor-pointer items-center justify-between gap-2 text-left transition-all duration-150 data-[state=open]:border-accent data-[state=open]:bg-surface data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
+                selected.length === 0 && 'text-muted',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate">{label}</span>
+                {selected.length > 1 ? (
+                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold tabular-nums text-accent">
                     {selected.length}
                   </span>
                 ) : null}
               </span>
-              <span className="mt-0.5 block truncate whitespace-nowrap text-[16px] font-semibold leading-tight tabular-nums text-ink">
-                {tile.value}
-              </span>
-              <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted">
-                {selected.length > 0
-                  ? selected.length === 1
-                    ? selected[0]
-                    : `выбрано: ${selected.length}`
-                  : tile.hint ?? '\u00A0'}
-              </span>
-            </span>
-            <ChevronDown
-              size={15}
-              className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
-            />
-          </button>
-        ) : (
-          <button
-            type="button"
-            title={selected.length > 0 ? selected.join(', ') : placeholder}
-            className={cn(
-              controlClass,
-              'group flex cursor-pointer items-center justify-between gap-2 text-left transition-all duration-150 data-[state=open]:border-accent data-[state=open]:bg-surface data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
-              selected.length === 0 && 'text-muted',
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate">{label}</span>
-              {selected.length > 1 ? (
-                <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold tabular-nums text-accent">
-                  {selected.length}
-                </span>
-              ) : null}
-            </span>
-            <ChevronDown
-              size={16}
-              className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
-            />
-          </button>
-        )}
-      </Popover.Trigger>
+              <ChevronDown
+                size={16}
+                className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
+              />
+            </button>
+          </Popover.Trigger>
+        </Tooltip>
+      )}
 
       <Popover.Portal>
         <Popover.Content
@@ -149,7 +162,8 @@ export function MultiSelect({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              placeholder=""
               className="h-9 w-full rounded-xl border border-line bg-surface-2/50 pl-8 pr-8 text-[12px] text-ink outline-none transition-all placeholder:text-muted/70 focus:border-accent focus:bg-surface focus:ring-4 focus:ring-accent/15"
             />
             {query ? (
@@ -204,9 +218,7 @@ export function MultiSelect({
                         <Check size={11} strokeWidth={3.5} />
                       </Checkbox.Indicator>
                     </Checkbox.Root>
-                    <span className="min-w-0 flex-1 truncate" title={option}>
-                      {option}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">{option}</span>
                   </div>
                 );
               })

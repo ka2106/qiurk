@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import type { ContractFilters } from '../data/selectors';
 import { parseStatusGroup } from '../lib/status';
 
 export function useContractsFilters() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
 
   const filters: ContractFilters = {
     search: params.get('q') ?? '',
@@ -63,10 +64,10 @@ export function useContractsFilters() {
 
           return updated;
         },
-        { replace: true },
+        { replace: true, state: location.state },
       );
     },
-    [setParams],
+    [setParams, location.state],
   );
 
   const reset = useCallback(() => {
@@ -84,9 +85,9 @@ export function useContractsFilters() {
         updated.delete('status');
         return updated;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
-  }, [setParams]);
+  }, [setParams, location.state]);
 
   return { filters, patch, reset, params, setParams };
 }
