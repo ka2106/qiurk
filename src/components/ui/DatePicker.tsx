@@ -34,6 +34,7 @@ export interface DatePickerProps {
   placeholder?: string;
   min?: string;
   max?: string;
+  ariaLabel?: string;
 }
 
 export function DatePicker({
@@ -42,6 +43,7 @@ export function DatePicker({
   placeholder = 'дд.мм.гггг',
   min,
   max,
+  ariaLabel,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const selected = parseIso(value);
@@ -64,6 +66,7 @@ export function DatePicker({
         <Popover.Trigger asChild>
           <button
             type="button"
+            aria-label={ariaLabel ?? (value ? formatRu(value) : placeholder)}
             className={cn(
               controlClass,
               'flex cursor-pointer items-center justify-between gap-2 text-left',

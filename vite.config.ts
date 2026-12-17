@@ -24,4 +24,7 @@ function spaFallbackPlugin(): Plugin {
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   plugins: [react(), tailwindcss(), spaFallbackPlugin()],
+  build: {
+    chunkSizeWarningLimit: 1000,
+  },
 })

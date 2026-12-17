@@ -311,7 +311,7 @@ function createColumns(
             <span
               className={cn(
                 'whitespace-nowrap text-[12px] tabular-nums',
-                value < 0 ? 'font-semibold text-warning' : 'text-ink-soft',
+                value < 0 ? 'font-semibold text-danger' : 'text-ink-soft',
               )}
             >
               {formatMoney(value)}
@@ -575,10 +575,18 @@ export function ContractsTable({
                 return (
                   <tr
                     key={row.id}
+                    tabIndex={0}
                     style={{ height: rowHeight }}
                     onClick={() => onOpen(row.original.idA, row.original.idH)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onOpen(row.original.idA, row.original.idH);
+                      }
+                    }}
                     className={cn(
-                      'group cursor-pointer transition-colors duration-150',
+                      'group cursor-pointer outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                       row.index % 2 === 1 && 'bg-surface-2/25',
                       'hover:bg-accent-soft/45',
                       selected && 'bg-accent-soft/70 hover:bg-accent-soft/70',

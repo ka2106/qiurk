@@ -5,8 +5,17 @@ import type { TableSettings } from '../../hooks/useTableSettings';
 import { cn } from '../../lib/cn';
 import { COLUMN_LABELS, TOGGLEABLE_COLUMNS } from '../../lib/tableSettings';
 
-export function TableSettingsControls({ settings }: { settings: TableSettings }) {
+export function TableSettingsControls({
+  settings,
+  columns = TOGGLEABLE_COLUMNS,
+  columnLabels = COLUMN_LABELS,
+}: {
+  settings: TableSettings;
+  columns?: readonly string[];
+  columnLabels?: Record<string, string>;
+}) {
   const { density, changeDensity, hiddenColumns, toggleColumn, showAllColumns } = settings;
+  const visibleCount = columns.length - [...hiddenColumns].filter((id) => columns.includes(id)).length;
 
   return (
     <>
@@ -45,9 +54,9 @@ export function TableSettingsControls({ settings }: { settings: TableSettings })
           >
             <SlidersHorizontal size={13} />
             Колонки
-            {hiddenColumns.size > 0 ? (
+            {visibleCount < columns.length ? (
               <span className="rounded-full bg-surface-2 px-1.5 text-[10px] tabular-nums text-muted">
-                {TOGGLEABLE_COLUMNS.length - hiddenColumns.size}
+                {visibleCount}
               </span>
             ) : null}
           </button>
@@ -63,7 +72,7 @@ export function TableSettingsControls({ settings }: { settings: TableSettings })
               <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
                 Колонки
               </span>
-              {hiddenColumns.size > 0 ? (
+              {visibleCount < columns.length ? (
                 <button
                   type="button"
                   onClick={showAllColumns}
@@ -75,7 +84,7 @@ export function TableSettingsControls({ settings }: { settings: TableSettings })
               ) : null}
             </div>
             <div className="space-y-0.5">
-              {TOGGLEABLE_COLUMNS.map((columnId) => {
+              {columns.map((columnId) => {
                 const visible = !hiddenColumns.has(columnId);
                 return (
                   <div
@@ -102,7 +111,7 @@ export function TableSettingsControls({ settings }: { settings: TableSettings })
                         <Check size={11} strokeWidth={3.5} />
                       </Checkbox.Indicator>
                     </Checkbox.Root>
-                    {COLUMN_LABELS[columnId]}
+                    {columnLabels[columnId]}
                   </div>
                 );
               })}

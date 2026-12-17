@@ -1,353 +1,100 @@
-import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin, Users, Wallet } from 'lucide-react';
-import { EntityDrawer } from '../components/contracts/EntityDrawer';
-import { PageHeader } from '../components/layout/PageHeader';
-import { Badge } from '../components/ui/Badge';
-import { Button } from '../components/ui/Button';
-import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
-import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
-import { Meter } from '../components/ui/Meter';
-import { Tooltip } from '../components/ui/Tooltip';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
-  aggregateByEntity,
-  type EntitySummaryRow,
-} from '../data/selectors';
+  Building2,
+  CalendarDays,
+  MapPin,
+  RotateCcw,
+  Search,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { EntityDrawer } from '../components/contracts/EntityDrawer';
+import { TableSettingsControls } from '../components/contracts/TableSettingsControls';
+import { EntityCard } from '../components/entities/EntityCard';
+import { EntitySummaryTable } from '../components/entities/EntitySummaryTable';
+import { TableSwitchTile } from '../components/entities/TableSwitchTile';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Card, CardHeader, CardTitle } from '../components/ui/Card';
+import { Select, TextInput } from '../components/ui/Controls';
+import { DatePicker } from '../components/ui/DatePicker';
+import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { ExportActions } from '../components/ui/ExportActions';
+import { FilterChip } from '../components/ui/FilterChip';
+import { FilterField } from '../components/ui/FilterField';
+import { fetchOplatyCached } from '../data/source';
+import { aggregateByEntity, filterContracts, type EntitySummaryRow } from '../data/selectors';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
+import { useTableSettings } from '../hooks/useTableSettings';
+import { loadCardUi, saveCardUi } from '../lib/cardUi';
 import { excludeCisObjects } from '../lib/cis';
-import { buildReturnCardTarget } from '../lib/returnCard';
 import { cn } from '../lib/cn';
-import {
-  formatMoney,
-  formatMoneyCompact,
-  formatNumber,
-  formatPercent,
-  plural,
-} from '../lib/format';
+import { advanceShareByEntity, formatCostFilter } from '../lib/entityStats';
+import { defaultExportName } from '../lib/excel';
+import { formatDate, formatNumber } from '../lib/format';
+import { buildReturnCardTarget } from '../lib/returnCard';
+import type { OplataRow } from '../types/qiurk';
 
-const thClass =
-  'sticky top-0 z-10 border-b border-line bg-surface-2 px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted';
-const tdClass = 'border-b border-line/60 px-3 py-2.5 align-middle text-[12px] text-ink-soft';
+const TOP_CARDS = 12;
 
-function contractsLink(kind: 'object' | 'contractor', name: string): string {
-  const key = kind === 'object' ? 'object' : 'contractor';
-  return `/contracts?${key}=${encodeURIComponent(name)}`;
-}
+const ENTITY_COLUMN_LABELS: Record<string, string> = {
+  contracts: 'Договоров',
+  cost: 'Сумма',
+  paid: 'Оплачено',
+  paidShare: '% оплат',
+  advanceShare: '% авансов',
+  closedSum: 'Закрыто',
+  closureShare: '% закрытия',
+  remainder: 'К закрытию',
+};
+const ENTITY_COLUMNS = Object.keys(ENTITY_COLUMN_LABELS);
+const ENTITY_DENSITY_KEY = 'qiurk.entities.table.density';
+const ENTITY_HIDDEN_COLUMNS_KEY = 'qiurk.entities.table.hiddenColumns';
 
-function ObjectCard({
-  row,
-  onOpenObject,
-}: {
-  row: EntitySummaryRow;
-  onOpenObject: (name: string) => void;
-}) {
-  return (
-    <Card className="flex flex-col gap-3 p-4 transition-shadow hover:shadow-pop">
-      <div className="flex items-start justify-between gap-2">
-        <Tooltip content={`Открыть карточку объекта: ${row.name}`}>
-          <button
-            type="button"
-            onClick={() => onOpenObject(row.name)}
-            className="min-w-0 truncate text-left text-[14px] font-semibold text-ink transition-colors hover:text-accent hover:underline"
-          >
-            {row.name}
-          </button>
-        </Tooltip>
-        <Badge tone="accent" className="shrink-0 whitespace-nowrap">
-          {formatNumber(row.contracts)} {plural(row.contracts, 'дог.', 'дог.', 'дог.')}
-        </Badge>
-      </div>
 
-      <div>
-        <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
-          Сумма договоров
-        </p>
-        <Tooltip content={formatMoney(row.cost)}>
-          <p className="mt-0.5 w-fit text-[19px] font-semibold leading-tight tabular-nums text-ink">
-            {formatMoneyCompact(row.cost)}
-          </p>
-        </Tooltip>
-      </div>
 
-      <div className="space-y-2.5">
-        <div>
-          <div className="flex items-baseline justify-between gap-2 text-[11px]">
-            <span className="text-muted">Оплачено</span>
-            <Tooltip content={formatMoney(row.paid)}>
-              <span className="truncate tabular-nums text-ink-soft">
-                {formatMoneyCompact(row.paid)} · {formatPercent(row.paidShare)}
-              </span>
-            </Tooltip>
-          </div>
-          <Meter value={row.paidShare} className="mt-1" />
-        </div>
-        <div>
-          <div className="flex items-baseline justify-between gap-2 text-[11px]">
-            <span className="text-muted">Закрыто</span>
-            <Tooltip
-              content={`${formatMoney(row.closedSum)} · ${formatPercent(row.closureShare)} от оплат`}
-            >
-              <span className="truncate tabular-nums text-ink-soft">
-                {formatMoneyCompact(row.closedSum)} · {formatPercent(row.closureShare)}
-              </span>
-            </Tooltip>
-          </div>
-          <Meter value={row.closureShare} className="mt-1" barClassName="bg-success" />
-        </div>
-      </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-[12px]">
-        <span className="text-muted">
-          К закрытию{' '}
-          <Tooltip content={formatMoney(row.remainder)}>
-            <span
-              className={cn(
-                'ml-1 font-medium tabular-nums',
-                row.remainder < 0 ? 'text-warning' : 'text-ink',
-              )}
-            >
-              {formatMoneyCompact(row.remainder)}
-            </span>
-          </Tooltip>
-        </span>
-        <Tooltip content={`Открыть договоры объекта: ${row.name}`}>
-          <Link
-            to={contractsLink('object', row.name)}
-            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-accent transition-colors hover:underline"
-          >
-            Договоры
-            <ChevronRight size={12} />
-          </Link>
-        </Tooltip>
-      </div>
-    </Card>
-  );
-}
 
-type EntitySortKey =
-  | 'name'
-  | 'contracts'
-  | 'cost'
-  | 'paid'
-  | 'paidShare'
-  | 'closedSum'
-  | 'closureShare'
-  | 'remainder';
 
-function SortableTh({
-  label,
-  sortKey,
-  alignRight = false,
-  sort,
-  onSort,
-}: {
-  label: string;
-  sortKey: EntitySortKey;
-  alignRight?: boolean;
-  sort: { key: EntitySortKey; desc: boolean };
-  onSort: (key: EntitySortKey) => void;
-}) {
-  const active = sort.key === sortKey;
 
-  return (
-    <th
-      className={cn(thClass, alignRight && 'text-right')}
-      aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
-    >
-      <Tooltip content={`Сортировать: ${label}`}>
-        <button
-          type="button"
-          onClick={() => onSort(sortKey)}
-          aria-label={`Сортировать: ${label}`}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors hover:text-ink',
-            active ? 'text-accent' : 'text-muted',
-          )}
-        >
-          {label}
-          {active ? (
-            sort.desc ? (
-              <ChevronDown size={13} className="shrink-0" />
-            ) : (
-              <ChevronUp size={13} className="shrink-0" />
-            )
-          ) : null}
-        </button>
-      </Tooltip>
-    </th>
-  );
-}
+type CardSortKey = 'cost' | 'paid' | 'paidShare' | 'closedSum' | 'remainder' | 'advanceShare';
 
-function EntitySummaryTable({
-  rows,
-  kind,
-  onOpenObject,
-  onOpenContractor,
-}: {
-  rows: EntitySummaryRow[];
-  kind: 'object' | 'contractor';
-  onOpenObject?: (name: string) => void;
-  onOpenContractor?: (name: string) => void;
-}) {
-  const [sort, setSort] = useState<{ key: EntitySortKey; desc: boolean }>({
-    key: 'cost',
-    desc: true,
-  });
-
-  const sortedRows = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let diff: number;
-      if (sort.key === 'name') {
-        diff = a.name.localeCompare(b.name, 'ru');
-      } else {
-        diff = a[sort.key] - b[sort.key];
-      }
-      return sort.desc ? -diff : diff;
-    });
-  }, [rows, sort]);
-
-  function toggleSort(key: EntitySortKey) {
-    setSort((previous) =>
-      previous.key === key ? { key, desc: !previous.desc } : { key, desc: key !== 'name' },
-    );
-  }
-
-  if (rows.length === 0) {
-    return <EmptyState title="Нет данных для сводки" />;
-  }
-
-  return (
-    <div className="max-h-[560px] overflow-auto">
-      <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[12px]">
-        <thead>
-          <tr>
-            <SortableTh
-              label={kind === 'object' ? 'Объект / город' : 'Подрядчик'}
-              sortKey="name"
-              sort={sort}
-              onSort={toggleSort}
-            />
-            <SortableTh
-              label="Договоров"
-              sortKey="contracts"
-              alignRight
-              sort={sort}
-              onSort={toggleSort}
-            />
-            <SortableTh label="Сумма" sortKey="cost" alignRight sort={sort} onSort={toggleSort} />
-            <SortableTh
-              label="Оплачено"
-              sortKey="paid"
-              alignRight
-              sort={sort}
-              onSort={toggleSort}
-            />
-            <SortableTh
-              label="% оплат"
-              sortKey="paidShare"
-              alignRight
-              sort={sort}
-              onSort={toggleSort}
-            />
-            <SortableTh
-              label="Закрыто"
-              sortKey="closedSum"
-              alignRight
-              sort={sort}
-              onSort={toggleSort}
-            />
-            <SortableTh
-              label="% закрытия"
-              sortKey="closureShare"
-              alignRight
-              sort={sort}
-              onSort={toggleSort}
-            />
-            <SortableTh
-              label="К закрытию"
-              sortKey="remainder"
-              alignRight
-              sort={sort}
-              onSort={toggleSort}
-            />
-          </tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((row) => (
-            <tr key={row.name} className="transition-colors hover:bg-surface-2/60">
-              <td className={tdClass}>
-                {kind === 'contractor' && onOpenContractor ? (
-                  <Tooltip content={`Открыть карточку подрядчика: ${row.name}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenContractor(row.name)}
-                      className="block max-w-[340px] truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                    >
-                      {row.name}
-                    </button>
-                  </Tooltip>
-                ) : kind === 'object' && onOpenObject ? (
-                  <Tooltip content={`Открыть карточку объекта: ${row.name}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenObject(row.name)}
-                      className="block max-w-[340px] truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                    >
-                      {row.name}
-                    </button>
-                  </Tooltip>
-                ) : (
-                  <Tooltip content={`Открыть договоры: ${row.name}`}>
-                    <Link
-                      to={contractsLink(kind, row.name)}
-                      className="block max-w-[340px] truncate font-medium text-ink transition-colors hover:text-accent hover:underline"
-                    >
-                      {row.name}
-                    </Link>
-                  </Tooltip>
-                )}
-              </td>
-              <td className={cn(tdClass, 'text-right tabular-nums')}>
-                {formatNumber(row.contracts)}
-              </td>
-              <td className={cn(tdClass, 'text-right font-medium tabular-nums text-ink')}>
-                {formatMoney(row.cost)}
-              </td>
-              <td className={cn(tdClass, 'text-right tabular-nums')}>{formatMoney(row.paid)}</td>
-              <td className={cn(tdClass, 'text-right tabular-nums')}>
-                {formatPercent(row.paidShare)}
-              </td>
-              <td className={cn(tdClass, 'text-right tabular-nums')}>
-                {formatMoney(row.closedSum)}
-              </td>
-              <td className={cn(tdClass, 'text-right tabular-nums')}>
-                {formatPercent(row.closureShare)}
-              </td>
-              <td
-                className={cn(
-                  tdClass,
-                  'text-right tabular-nums',
-                  row.remainder < 0 && 'font-medium text-warning',
-                )}
-              >
-                {formatMoney(row.remainder)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+const CARD_SORT_OPTIONS: ReadonlyArray<{ value: CardSortKey; label: string }> = [
+  { value: 'cost', label: 'Сумма договоров' },
+  { value: 'paid', label: 'Оплачено' },
+  { value: 'paidShare', label: '% оплат' },
+  { value: 'closedSum', label: 'Закрыто' },
+  { value: 'remainder', label: 'К закрытию' },
+  { value: 'advanceShare', label: '% авансов' },
+];
 
 export function EntitiesPage() {
-  usePageTitle('Объекты и подрядчики');
+  usePageTitle('Объекты/подрядчики');
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const selectedObject = params.get('objectCard');
   const selectedContractor = params.get('contractorCard');
+  const activeTableParam = params.get('table');
+  const activeTable =
+    activeTableParam === 'contractors' || activeTableParam === 'objects'
+      ? activeTableParam
+      : null;
+
+  const toggleTable = (value: 'contractors' | 'objects') => {
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        if (activeTable === value) updated.delete('table');
+        else updated.set('table', value);
+        return updated;
+      },
+      { replace: true },
+    );
+  };
   const currentCardOpen = Boolean(selectedObject || selectedContractor);
   const cardDepth = (location.state as { cardDepth?: number } | null)?.cardDepth ?? 0;
   const nextCardDepth = currentCardOpen ? Math.max(cardDepth, 1) + 1 : 1;
@@ -445,12 +192,203 @@ export function EntitiesPage() {
     [baseContracts, summary],
   );
 
+  const [oplatyRows, setOplatyRows] = useState<OplataRow[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetchOplatyCached()
+      .then((rows) => {
+        if (active) setOplatyRows(rows);
+      })
+      .catch(() => {
+        if (active) setOplatyRows([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const advanceShareObjects = useMemo(
+    () => advanceShareByEntity(baseContracts, oplatyRows, 'object'),
+    [baseContracts, oplatyRows],
+  );
+  const advanceShareContractors = useMemo(
+    () => advanceShareByEntity(baseContracts, oplatyRows, 'contractor'),
+    [baseContracts, oplatyRows],
+  );
+
+  const [showAllObjects, setShowAllObjects] = useState(() =>
+    loadCardUi<boolean>('entities:showAllObjects', false),
+  );
+  const [objectCardSort, setObjectCardSort] = useState<CardSortKey>(() =>
+    loadCardUi<CardSortKey>('entities:objectCardSort', 'cost'),
+  );
+  const [contractorCardSort, setContractorCardSort] = useState<CardSortKey>(() =>
+    loadCardUi<CardSortKey>('entities:contractorCardSort', 'cost'),
+  );
+  useEffect(() => {
+    saveCardUi('entities:showAllObjects', showAllObjects);
+  }, [showAllObjects]);
+  useEffect(() => {
+    saveCardUi('entities:objectCardSort', objectCardSort);
+  }, [objectCardSort]);
+  useEffect(() => {
+    saveCardUi('entities:contractorCardSort', contractorCardSort);
+  }, [contractorCardSort]);
+
+  const sortCardRows = (
+    rows: EntitySummaryRow[],
+    key: CardSortKey,
+    advanceMap: Map<string, number>,
+  ) =>
+    [...rows].sort((a, b) => {
+      const valueA = key === 'advanceShare' ? (advanceMap.get(a.name) ?? 0) : a[key];
+      const valueB = key === 'advanceShare' ? (advanceMap.get(b.name) ?? 0) : b[key];
+      return valueB - valueA || a.name.localeCompare(b.name, 'ru');
+    });
+
+  const sortedObjects = useMemo(
+    () => sortCardRows(objects, objectCardSort, advanceShareObjects),
+    [objects, objectCardSort, advanceShareObjects],
+  );
+  const sortedContractors = useMemo(
+    () => sortCardRows(contractors, contractorCardSort, advanceShareContractors),
+    [contractors, contractorCardSort, advanceShareContractors],
+  );
+  const visibleObjects = showAllObjects
+    ? sortedObjects
+    : sortedObjects.slice(0, TOP_CARDS);
+  const topContractors = sortedContractors.slice(0, TOP_CARDS);
+
+  const openTableFromCards = (value: 'contractors' | 'objects') => {
+    if (activeTable !== value) toggleTable(value);
+    window.setTimeout(() => {
+      document.getElementById('entities-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (/^(input|textarea|select)$/i.test(target.tagName) || target.isContentEditable)) {
+        return;
+      }
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const searchValue = params.get('q') ?? '';
+  const dateFrom = params.get('dateFrom') ?? '';
+  const dateTo = params.get('dateTo') ?? '';
+  const costMin = params.get('costFrom') ?? '';
+  const costMax = params.get('costTo') ?? '';
+
+  const patchFilterParam = (key: string, value: string) => {
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        if (value) updated.set(key, value);
+        else updated.delete(key);
+        return updated;
+      },
+      { replace: true },
+    );
+  };
+
+  const resetTableFilters = () => {
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('q');
+        updated.delete('dateFrom');
+        updated.delete('dateTo');
+        updated.delete('costFrom');
+        updated.delete('costTo');
+        return updated;
+      },
+      { replace: true },
+    );
+  };
+
+  const activeFilterCount =
+    (searchValue.trim() ? 1 : 0) +
+    (dateFrom ? 1 : 0) +
+    (dateTo ? 1 : 0) +
+    (costMin.trim() ? 1 : 0) +
+    (costMax.trim() ? 1 : 0);
+
+
+
+  const tableSettings = useTableSettings({
+    densityKey: ENTITY_DENSITY_KEY,
+    hiddenKey: ENTITY_HIDDEN_COLUMNS_KEY,
+    columns: ENTITY_COLUMN_LABELS,
+  });
+  const { density, hiddenColumns } = tableSettings;
+
+  const tableContracts = useMemo(() => {
+    const from = params.get('costFrom') ?? '';
+    const to = params.get('costTo') ?? '';
+    const start = params.get('dateFrom') ?? '';
+    const end = params.get('dateTo') ?? '';
+    if (!start && !end && !from.trim() && !to.trim()) return baseContracts;
+    return filterContracts(baseContracts, {
+      search: '',
+      objects: [],
+      contractors: [],
+      works: [],
+      status: 'all',
+      dateFrom: start,
+      dateTo: end,
+      costFrom: from,
+      costTo: to,
+    });
+  }, [baseContracts, params]);
+
+  const tableObjectsAll = useMemo(
+    () => (summary ? aggregateByEntity(tableContracts, 'object', summary) : []),
+    [tableContracts, summary],
+  );
+  const tableContractorsAll = useMemo(
+    () => (summary ? aggregateByEntity(tableContracts, 'contractor', summary) : []),
+    [tableContracts, summary],
+  );
+
+  const searchLower = searchValue.trim().toLowerCase();
+  const tableObjects = useMemo(
+    () =>
+      searchLower
+        ? tableObjectsAll.filter((row) => row.name.toLowerCase().includes(searchLower))
+        : tableObjectsAll,
+    [tableObjectsAll, searchLower],
+  );
+  const tableContractors = useMemo(
+    () =>
+      searchLower
+        ? tableContractorsAll.filter((row) => row.name.toLowerCase().includes(searchLower))
+        : tableContractorsAll,
+    [tableContractorsAll, searchLower],
+  );
+
+  const tableAdvanceObjects = useMemo(
+    () => advanceShareByEntity(tableContracts, oplatyRows, 'object'),
+    [tableContracts, oplatyRows],
+  );
+  const tableAdvanceContractors = useMemo(
+    () => advanceShareByEntity(tableContracts, oplatyRows, 'contractor'),
+    [tableContracts, oplatyRows],
+  );
+
   const loading = contractsState === 'loading' || summaryState === 'loading';
 
   if (contractsState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Справочник" title="Объекты и подрядчики" />
+        <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
         <ErrorNotice
           title="Данные недоступны"
           description={error ?? undefined}
@@ -467,7 +405,7 @@ export function EntitiesPage() {
   if (summaryState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Справочник" title="Объекты и подрядчики" />
+        <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
         <ErrorNotice
           title="Не удалось загрузить агрегаты"
           description={summaryError ?? undefined}
@@ -483,19 +421,14 @@ export function EntitiesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Справочник"
-        title="Объекты и подрядчики"
-        description="Карточки объектов и сводные таблицы по подрядчикам и городам — по законтрактованным договорам со стоимостью больше 0."
-        actions={
-          <Badge tone="accent" className="h-7 px-3 text-[12px]">
-            {formatNumber(objects.length)} {plural(objects.length, 'объект', 'объекта', 'объектов')}
-          </Badge>
-        }
-      />
+      <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
 
       {loading ? (
         <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <Skeleton className="h-[78px] w-full sm:h-[93px]" />
+            <Skeleton className="h-[78px] w-full sm:h-[93px]" />
+          </div>
           <Skeleton className="h-7 w-48" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -505,77 +438,335 @@ export function EntitiesPage() {
         </div>
       ) : (
         <>
-          <section className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <MapPin size={16} className="text-accent" />
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
-                Карточки объектов / городов
-              </h2>
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <TableSwitchTile
+              label="Подрядчики"
+              value={contractors.length}
+              icon={Users}
+              tone="bg-success-soft text-success"
+              active={activeTable === 'contractors'}
+              onClick={() => toggleTable('contractors')}
+            />
+            <TableSwitchTile
+              label="Объекты"
+              value={objects.length}
+              icon={MapPin}
+              tone="bg-info-soft text-info"
+              active={activeTable === 'objects'}
+              onClick={() => toggleTable('objects')}
+            />
+          </div>
+
+          {activeTable ? (
+            <div id="entities-table" className="scroll-mt-4">
+              <Card className="overflow-hidden">
+                <CardHeader className="border-b border-line">
+                  <CardTitle>
+                    {activeTable === 'contractors' ? 'Подрядчики' : 'Объекты / города'}
+                  </CardTitle>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <ExportActions
+                      defaultFileName={defaultExportName(
+                        activeTable === 'contractors' ? 'Подрядчики' : 'Объекты',
+                      )}
+                      getSheets={() => {
+                        const rows = activeTable === 'contractors' ? tableContractors : tableObjects;
+                        const advance = activeTable === 'contractors' ? tableAdvanceContractors : tableAdvanceObjects;
+                        return [
+                          {
+                            name: activeTable === 'contractors' ? 'Подрядчики' : 'Объекты',
+                            columns: [
+                              { header: activeTable === 'contractors' ? 'Подрядчик' : 'Объект' },
+                              { header: 'Договоров', format: 'integer' },
+                              { header: 'Сумма', format: 'money' },
+                              { header: 'Оплачено', format: 'money' },
+                              { header: '% оплат', format: 'percent' },
+                              { header: '% авансов', format: 'percent' },
+                              { header: 'Закрыто', format: 'money' },
+                              { header: '% закрытия', format: 'percent' },
+                              { header: 'К закрытию', format: 'money' },
+                            ],
+                            rows: rows.map((row) => [
+                              row.name,
+                              row.contracts,
+                              row.cost,
+                              row.paid,
+                              row.paidShare,
+                              advance.get(row.name) ?? 0,
+                              row.closedSum,
+                              row.closureShare,
+                              row.remainder,
+                            ]),
+                          },
+                        ];
+                      }}
+                    />
+                    {activeTable === 'contractors' ? (
+                      <Users size={16} className="text-muted" />
+                    ) : (
+                      <Building2 size={16} className="text-muted" />
+                    )}
+                  </div>
+                </CardHeader>
+
+                <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
+                  <div className="flex flex-col gap-2.5">
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(220px,1.2fr)_minmax(260px,0.9fr)_minmax(240px,0.8fr)_auto] lg:items-end">
+                      <FilterField label="Поиск" icon={Search}>
+                        <TextInput
+                          ref={searchRef}
+                          type="search"
+                          aria-label="Поиск по объектам и подрядчикам"
+                          icon={<Search size={16} />}
+                          placeholder=""
+                          value={searchValue}
+                          onChange={(event) => patchFilterParam('q', event.target.value)}
+                          trailing={
+                            searchValue ? (
+                              <button
+                                type="button"
+                                aria-label="Очистить поиск"
+                                onClick={() => patchFilterParam('q', '')}
+                                className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                              >
+                                <X size={14} />
+                              </button>
+                            ) : (
+                              <kbd className="pointer-events-none rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                                /
+                              </kbd>
+                            )
+                          }
+                        />
+                      </FilterField>
+
+                      <FilterField label="Период" icon={CalendarDays}>
+                        <div className="grid grid-cols-2 gap-2">
+                          <DatePicker
+                            value={dateFrom}
+                            ariaLabel="Дата от"
+                            max={dateTo || undefined}
+                            onChange={(value) => patchFilterParam('dateFrom', value)}
+                          />
+                          <DatePicker
+                            value={dateTo}
+                            ariaLabel="Дата до"
+                            min={dateFrom || undefined}
+                            onChange={(value) => patchFilterParam('dateTo', value)}
+                          />
+                        </div>
+                      </FilterField>
+
+                      <FilterField label="Стоимость" icon={Wallet}>
+                        <div className="grid grid-cols-2 gap-2">
+                          <TextInput
+                            type="number"
+                            min={0}
+                            step="any"
+                            inputMode="decimal"
+                            placeholder="от"
+                            value={costMin}
+                            onChange={(event) => patchFilterParam('costFrom', event.target.value)}
+                          />
+                          <TextInput
+                            type="number"
+                            min={0}
+                            step="any"
+                            inputMode="decimal"
+                            placeholder="до"
+                            value={costMax}
+                            onChange={(event) => patchFilterParam('costTo', event.target.value)}
+                          />
+                        </div>
+                      </FilterField>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          onClick={resetTableFilters}
+                          disabled={activeFilterCount === 0}
+                          className={cn(
+                            'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
+                            activeFilterCount > 0 &&
+                              'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
+                          )}
+                        >
+                          <RotateCcw size={15} />
+                          Сбросить
+                          {activeFilterCount > 0 ? (
+                            <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
+                              {activeFilterCount}
+                            </span>
+                          ) : null}
+                        </Button>
+                        <TableSettingsControls
+                          settings={tableSettings}
+                          columns={ENTITY_COLUMNS}
+                          columnLabels={ENTITY_COLUMN_LABELS}
+                        />
+                      </div>
+                    </div>
+
+                    {activeFilterCount > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
+                        <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                          Применено
+                        </span>
+                        {searchValue.trim() ? (
+                          <FilterChip
+                            label={`Поиск: «${searchValue.trim()}»`}
+                            onRemove={() => patchFilterParam('q', '')}
+                          />
+                        ) : null}
+                        {dateFrom ? (
+                          <FilterChip
+                            label={`Дата от: ${formatDate(dateFrom)}`}
+                            onRemove={() => patchFilterParam('dateFrom', '')}
+                          />
+                        ) : null}
+                        {dateTo ? (
+                          <FilterChip
+                            label={`Дата до: ${formatDate(dateTo)}`}
+                            onRemove={() => patchFilterParam('dateTo', '')}
+                          />
+                        ) : null}
+                        {costMin.trim() ? (
+                          <FilterChip
+                            label={`Стоимость от: ${formatCostFilter(costMin)}`}
+                            onRemove={() => patchFilterParam('costFrom', '')}
+                          />
+                        ) : null}
+                        {costMax.trim() ? (
+                          <FilterChip
+                            label={`Стоимость до: ${formatCostFilter(costMax)}`}
+                            onRemove={() => patchFilterParam('costTo', '')}
+                          />
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                {activeTable === 'contractors' ? (
+                  <EntitySummaryTable
+                    rows={tableContractors}
+                    kind="contractor"
+                    onOpenContractor={openContractor}
+                    advanceShare={tableAdvanceContractors}
+                    hiddenColumns={hiddenColumns}
+                    density={density}
+                  />
+                ) : (
+                  <EntitySummaryTable
+                    rows={tableObjects}
+                    kind="object"
+                    onOpenObject={openObject}
+                    advanceShare={tableAdvanceObjects}
+                    hiddenColumns={hiddenColumns}
+                    density={density}
+                  />
+                )}
+              </Card>
             </div>
-            {objects.length === 0 ? (
+          ) : null}
+
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin size={16} className="text-accent" />
+                <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
+                  Карточки объектов / городов
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  aria-label="Сортировка карточек объектов"
+                  value={objectCardSort}
+                  onChange={(event) => setObjectCardSort(event.target.value as CardSortKey)}
+                  className="h-8 w-auto min-w-[170px] rounded-lg text-[11px]"
+                >
+                  {CARD_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+                {sortedObjects.length > TOP_CARDS ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowAllObjects((value) => !value)}
+                  >
+                    {showAllObjects
+                      ? 'Свернуть'
+                      : `Показать все (${formatNumber(sortedObjects.length)})`}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            {sortedObjects.length === 0 ? (
               <Card className="p-5">
                 <EmptyState title="Нет объектов для отображения" />
               </Card>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {objects.map((row) => (
-                  <ObjectCard key={row.name} row={row} onOpenObject={openObject} />
+                {visibleObjects.map((row) => (
+                  <EntityCard key={row.name} row={row} kind="object" onOpen={openObject} />
                 ))}
               </div>
             )}
           </section>
 
           <section className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <Users size={16} className="text-accent" />
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
-                Сводная информация по подрядчикам
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users size={16} className="text-accent" />
+                <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
+                  Карточки подрядчиков
+                </h2>
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-muted">
+                  топ-{TOP_CARDS}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  aria-label="Сортировка карточек подрядчиков"
+                  value={contractorCardSort}
+                  onChange={(event) => setContractorCardSort(event.target.value as CardSortKey)}
+                  className="h-8 w-auto min-w-[170px] rounded-lg text-[11px]"
+                >
+                  {CARD_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+                {sortedContractors.length > TOP_CARDS ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openTableFromCards('contractors')}
+                  >
+                    Все подрядчики в таблице
+                  </Button>
+                ) : null}
+              </div>
             </div>
-            <Card className="overflow-hidden">
-              <CardHeader className="border-b border-line">
-                <div>
-                  <CardTitle>Подрядчики</CardTitle>
-                  <CardDescription>
-                    {formatNumber(contractors.length)}{' '}
-                    {plural(contractors.length, 'подрядчик', 'подрядчика', 'подрядчиков')} с
-                    законтрактованными договорами
-                  </CardDescription>
-                </div>
-                <Wallet size={16} className="text-muted" />
-              </CardHeader>
-              <EntitySummaryTable
-                rows={contractors}
-                kind="contractor"
-                onOpenContractor={openContractor}
-              />
-            </Card>
-          </section>
-
-          <section className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <Building2 size={16} className="text-accent" />
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
-                Сводная информация по городам / объектам
-              </h2>
-            </div>
-            <Card className="overflow-hidden">
-              <CardHeader className="border-b border-line">
-                <div>
-                  <CardTitle>Объекты / города</CardTitle>
-                  <CardDescription>
-                    {formatNumber(objects.length)}{' '}
-                    {plural(objects.length, 'объект', 'объекта', 'объектов')}
-                  </CardDescription>
-                </div>
-                <Building2 size={16} className="text-muted" />
-              </CardHeader>
-              <EntitySummaryTable
-                rows={objects}
-                kind="object"
-                onOpenObject={openObject}
-              />
-            </Card>
+            {topContractors.length === 0 ? (
+              <Card className="p-5">
+                <EmptyState title="Нет подрядчиков для отображения" />
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {topContractors.map((row) => (
+                  <EntityCard
+                    key={row.name}
+                    row={row}
+                    kind="contractor"
+                    onOpen={openContractor}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         </>
       )}
@@ -605,3 +796,6 @@ export function EntitiesPage() {
     </div>
   );
 }
+
+
+

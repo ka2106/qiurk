@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import {
-  clearHiddenColumns,
-  readDensity,
-  readHiddenColumns,
-  saveDensity,
-  saveHiddenColumns,
+  clearHiddenColumnsSetting,
+  COLUMN_LABELS,
+  DENSITY_KEY,
+  HIDDEN_COLUMNS_KEY,
+  readDensitySetting,
+  readHiddenColumnsSetting,
+  saveDensitySetting,
+  saveHiddenColumnsSetting,
   type TableDensity,
 } from '../lib/tableSettings';
 
@@ -16,13 +19,27 @@ export interface TableSettings {
   showAllColumns: () => void;
 }
 
-export function useTableSettings(): TableSettings {
-  const [density, setDensity] = useState<TableDensity>(readDensity);
-  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(readHiddenColumns);
+export interface TableSettingsOptions {
+  densityKey?: string;
+  hiddenKey?: string;
+  columns?: Record<string, string>;
+  defaultHidden?: string[];
+}
+
+export function useTableSettings(options: TableSettingsOptions = {}): TableSettings {
+  const densityKey = options.densityKey ?? DENSITY_KEY;
+  const hiddenKey = options.hiddenKey ?? HIDDEN_COLUMNS_KEY;
+  const allowedColumns = options.columns ?? COLUMN_LABELS;
+  const defaultHidden = options.defaultHidden ?? [];
+
+  const [density, setDensity] = useState<TableDensity>(() => readDensitySetting(densityKey));
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(() =>
+    readHiddenColumnsSetting(hiddenKey, allowedColumns, defaultHidden),
+  );
 
   function changeDensity(value: TableDensity) {
     setDensity(value);
-    saveDensity(value);
+    saveDensitySetting(densityKey, value);
   }
 
   function toggleColumn(columnId: string) {
@@ -30,14 +47,14 @@ export function useTableSettings(): TableSettings {
       const next = new Set(previous);
       if (next.has(columnId)) next.delete(columnId);
       else next.add(columnId);
-      saveHiddenColumns(next);
+      saveHiddenColumnsSetting(hiddenKey, next);
       return next;
     });
   }
 
   function showAllColumns() {
     setHiddenColumns(new Set());
-    clearHiddenColumns();
+    clearHiddenColumnsSetting(hiddenKey);
   }
 
   return { density, changeDensity, hiddenColumns, toggleColumn, showAllColumns };

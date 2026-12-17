@@ -15,8 +15,9 @@ import { useQiurkData } from '../../hooks/useQiurkData';
 import { loadCardUi, saveCardUi } from '../../lib/cardUi';
 import { excludeCisObjects } from '../../lib/cis';
 import { cn } from '../../lib/cn';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/format';
 import { extractLinks, stripLinks } from '../../lib/links';
+import { defaultExportName, type ExportSheet } from '../../lib/excel';
 import { buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
 import { sortByState, useSortState, type SortState } from '../../lib/sort';
 import { statusGroupOf, statusLabel, statusTone } from '../../lib/status';
@@ -25,7 +26,9 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { CollapsibleStatsSection } from '../ui/CollapsibleStatsSection';
 import { Drawer } from '../ui/Drawer';
+import { ExportActions } from '../ui/ExportActions';
 import { ErrorNotice } from '../ui/Feedback';
+import { MoneyTile } from '../ui/MoneyTile';
 import { ProgressTiles } from '../ui/ProgressTiles';
 import { SortableTh } from '../ui/SortableTh';
 import { Tooltip } from '../ui/Tooltip';
@@ -40,6 +43,7 @@ interface ContractLine {
   idH: number;
   work: string;
   contract: string;
+  contractUrl: string;
   date: string;
   object: string;
   contractor: string;
@@ -76,33 +80,6 @@ interface ClosingDoc {
 
 function sumOf<T>(rows: T[], getValue: (row: T) => number | null): number {
   return rows.reduce((sum, row) => sum + (getValue(row) ?? 0), 0);
-}
-
-function MoneyTile({
-  label,
-  value,
-  tone,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  title?: string;
-  tone?: string;
-  icon?: typeof Wallet;
-}) {
-  const tile = (
-    <div className="rounded-xl border border-line bg-surface-2/55 px-3 py-2.5 transition-shadow hover:shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">{label}</p>
-        {Icon ? <Icon size={13} className="shrink-0 text-muted/70" /> : null}
-      </div>
-      <p className={cn('mt-1 whitespace-nowrap text-[16px] font-semibold tabular-nums', tone ?? 'text-ink')}>
-        {value}
-      </p>
-    </div>
-  );
-
-  return tile;
 }
 
 type ContractSortKey =
@@ -194,8 +171,16 @@ function ContractLinesTable({
         {lines.map((line) => (
           <tr
             key={line.idA}
-            className="cursor-pointer transition-colors hover:bg-accent-soft/45"
+            tabIndex={0}
+            className="cursor-pointer outline-none transition-colors hover:bg-accent-soft/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
             onClick={() => onOpenContract(line.idA, line.idH)}
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onOpenContract(line.idA, line.idH);
+              }
+            }}
           >
             <td className={tdClass}>
               <button
@@ -252,7 +237,7 @@ function ContractLinesTable({
               className={cn(
                 tdClass,
                 'whitespace-nowrap text-right tabular-nums',
-                line.toClose < 0 && 'font-medium text-warning',
+                line.toClose < 0 && 'font-medium text-danger',
               )}
             >
               {formatMoney(line.toClose)}
@@ -396,6 +381,10 @@ export function EntityDrawer({
         idH: latest.idH,
         work: latest.work || '—',
         contract: stripLinks(latest.contract) || latest.contract || '—',
+        contractUrl:
+          latest.contractUrl ||
+          rows.map((row) => row.contractUrl || extractLinks(row.contract)[0]).find(Boolean) ||
+          '',
         date: latest.date || '',
         object: latest.object || 'Объект не указан',
         contractor: latest.contractor || 'Подрядчик не указан',
@@ -561,10 +550,102 @@ export function EntityDrawer({
     { label: 'К закрытию', value: formatMoney(kpi.remainder) },
   ];
 
+  const exportSheets = (): ExportSheet[] => [
+    {
+      name: 'Сводка',
+      columns: [{ header: 'Показатель' }, { header: 'Значение' }],
+      rows: [
+        [kind === 'object' ? 'Объект' : 'Подрядчик', name],
+        ['Договоров', formatNumber(kpi.contractedUnique)],
+        ['Сумма договоров', formatMoney(kpi.contractedCost)],
+        ['Оплачено', formatMoney(kpi.contractedPaid)],
+        ['Закрыто', formatMoney(kpi.closedSum)],
+        ['К закрытию', formatMoney(kpi.remainder)],
+        ['Оплачено от суммы', formatPercent(kpi.paidShare)],
+        ['Закрыто от оплат', formatPercent(kpi.closureShare)],
+      ],
+    },
+    {
+      name: 'Договоры',
+      columns: [
+        { header: 'Вид работ' },
+        { header: 'Договор' },
+        { header: kind === 'object' ? 'Подрядчик' : 'Объект' },
+        { header: 'Дата', format: 'date' },
+        { header: 'Сумма', format: 'money' },
+        { header: 'Оплачено', format: 'money' },
+        { header: 'Закрыто', format: 'money' },
+        { header: 'К закрытию', format: 'money' },
+      ],
+      rows: sortedContractLines.map((line) => [
+        line.work,
+        { text: line.contract, url: line.contractUrl || undefined },
+        kind === 'object' ? line.contractor : line.object,
+        line.date,
+        line.cost,
+        line.paid,
+        line.closed,
+        line.toClose,
+      ]),
+    },
+    {
+      name: 'Оплаты',
+      columns: [
+        { header: 'Дата', format: 'date' },
+        { header: 'Договор' },
+        { header: 'Сумма', format: 'money' },
+        { header: 'Назначение' },
+        { header: 'Статус' },
+      ],
+      rows: sortedPayments.map((row) => [
+        row.date,
+        row.idA !== null ? (contractByIdA.get(row.idA)?.contract ?? String(row.idA)) : '—',
+        row.amount,
+        row.purpose,
+        row.status ? statusLabel(row.status) : '',
+      ]),
+    },
+    {
+      name: 'Закрытия',
+      columns: [
+        { header: 'Договор' },
+        { header: 'Тип' },
+        { header: 'Номер' },
+        { header: 'Дата', format: 'date' },
+        { header: 'Сумма', format: 'money' },
+        { header: 'Статус' },
+      ],
+      rows: sortedClosings.map((doc) => [
+        doc.contract,
+        doc.kind,
+        { text: doc.number || '—', url: doc.link || undefined },
+        doc.date,
+        doc.amount,
+        doc.status ? statusLabel(doc.status) : '',
+      ]),
+    },
+  ];
+
   return (
-    <Drawer open onClose={onClose} onBack={onBack} title={name} size="wide">
+    <Drawer
+      open
+      onClose={onClose}
+      onBack={onBack}
+      title={name}
+      size="wide"
+      actions={
+        <ExportActions
+          compact
+          defaultFileName={defaultExportName(
+            `${kind === 'object' ? 'Объект' : 'Подрядчик'}_${name}`,
+          )}
+          getSheets={exportSheets}
+          disabled={relatedLoading}
+        />
+      }
+    >
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <MoneyTile
             label="Договоров"
             value={formatNumber(kpi.contractedUnique)}
@@ -573,28 +654,28 @@ export function EntityDrawer({
           <MoneyTile
             label="Сумма"
             value={formatMoney(kpi.contractedCost)}
-            title={formatMoney(kpi.contractedCost)}
+            valueTitle={formatMoney(kpi.contractedCost)}
             icon={Wallet}
           />
           <MoneyTile
             label="Оплачено"
             value={formatMoney(kpi.contractedPaid)}
-            title={formatMoney(kpi.contractedPaid)}
+            valueTitle={formatMoney(kpi.contractedPaid)}
             tone="text-accent"
             icon={Banknote}
           />
           <MoneyTile
             label="Закрыто"
             value={formatMoney(kpi.closedSum)}
-            title={formatMoney(kpi.closedSum)}
+            valueTitle={formatMoney(kpi.closedSum)}
             tone="text-success"
             icon={PieChart}
           />
           <MoneyTile
             label="К закрытию"
             value={formatMoney(kpi.remainder)}
-            title={formatMoney(kpi.remainder)}
-            tone={kpi.remainder < 0 ? 'text-warning' : undefined}
+            valueTitle={formatMoney(kpi.remainder)}
+            tone={kpi.remainder < 0 ? 'text-danger' : undefined}
             icon={CircleDollarSign}
           />
         </div>
@@ -666,8 +747,8 @@ export function EntityDrawer({
           </div>
 
           {contractsView === 'grouped' ? (
-            <div className="overflow-hidden">
-              <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-[12px]">
                 <colgroup>
                   <col style={{ width: '26%' }} />
                   <col style={{ width: '10%' }} />
@@ -699,8 +780,16 @@ export function EntityDrawer({
                     return (
                       <Fragment key={line.name}>
                         <tr
-                          className="cursor-pointer transition-colors hover:bg-surface-2/50"
+                          tabIndex={0}
+                          className="cursor-pointer outline-none transition-colors hover:bg-surface-2/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                           onClick={() => toggleGroup(line.name)}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              toggleGroup(line.name);
+                            }
+                          }}
                         >
                           <td className={cn(tdClass, 'font-medium text-ink')}>
                             <div className="flex min-w-0 items-center gap-1">
@@ -763,7 +852,7 @@ export function EntityDrawer({
                             className={cn(
                               tdClass,
                               'whitespace-nowrap text-right tabular-nums',
-                              line.toClose < 0 && 'font-medium text-warning',
+                              line.toClose < 0 && 'font-medium text-danger',
                             )}
                           >
                             {formatMoney(line.toClose)}
@@ -842,8 +931,8 @@ export function EntityDrawer({
               }
             />
           ) : (
-            <div className="max-h-[420px] overflow-y-auto overflow-x-hidden">
-              <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
+            <div className="max-h-[420px] overflow-auto">
+              <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
                 <colgroup>
                   <col style={{ width: '13%' }} />
                   <col style={{ width: '25%' }} />
@@ -958,8 +1047,8 @@ export function EntityDrawer({
                   {formatNumber(sortedClosings.length)}
                 </span>
               </div>
-              <div className="max-h-[420px] overflow-y-auto overflow-x-hidden">
-                <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
+              <div className="max-h-[420px] overflow-auto">
+                <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
                   <colgroup>
                     <col style={{ width: '26%' }} />
                     <col style={{ width: '8%' }} />

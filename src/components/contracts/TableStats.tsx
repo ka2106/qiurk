@@ -10,6 +10,15 @@ import {
   type StatusGroup,
 } from '../../lib/status';
 import { MultiSelect } from '../ui/MultiSelect';
+import {
+  tileContentClass,
+  tileHintClass,
+  tileIconClass,
+  tileInteractiveClass,
+  tileLabelClass,
+  tileLabelRowClass,
+  tileValueClass,
+} from '../ui/tileStyles';
 import { Tooltip } from '../ui/Tooltip';
 
 export interface TableStatsProps {
@@ -49,27 +58,25 @@ function StatusTile({
             type="button"
             aria-label={`Статус: ${STATUS_FILTER_LABELS[status]} — нажмите для выбора`}
             className={cn(
-              'group flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface/85 px-3 py-2.5 text-left shadow-sm transition-all duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-card data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
-              isDefault ? 'border-line/70' : 'border-accent/50 bg-accent-soft/30',
+              tileInteractiveClass,
+              'data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
+              isDefault ? 'border-line bg-surface' : 'border-accent/50 bg-accent-soft/30',
             )}
           >
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
-            <FileText size={15} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Договоров
+            <span className={cn(tileIconClass, 'bg-accent-soft text-accent')}>
+              <FileText size={14} className="sm:hidden" />
+              <FileText size={16} className="hidden sm:block" />
             </span>
-            <span className="mt-0.5 block truncate whitespace-nowrap text-[16px] font-semibold leading-tight tabular-nums text-ink">
-              {value}
+            <span className={tileContentClass}>
+              <span className={tileLabelRowClass}>
+                <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>Договоров</span>
+              </span>
+              <span className={tileValueClass}>{value}</span>
+              <span className={tileHintClass}>{STATUS_FILTER_LABELS[status]}</span>
             </span>
-            <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted">
-              {STATUS_FILTER_LABELS[status]}
-            </span>
-          </span>
             <ChevronDown
               size={15}
-              className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
+              className="mt-0.5 shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
             />
           </button>
         </Popover.Trigger>

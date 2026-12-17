@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  clearRelatedCache,
   EMPTY_RELATED,
   errorMessage,
   fetchContracts,
@@ -53,6 +54,7 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
     relatedAbortRef.current?.abort();
     relatedAbortRef.current = null;
     relatedStateRef.current = 'idle';
+    clearRelatedCache();
 
     async function load() {
       setContractsState('loading');

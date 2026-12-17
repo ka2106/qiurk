@@ -13,7 +13,10 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex flex-wrap items-start justify-between gap-3 px-5 py-4', className)}
+      className={cn(
+        'flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4',
+        className,
+      )}
       {...props}
     />
   );

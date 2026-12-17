@@ -1,5 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { CalendarDays, RotateCcw, Search, Wallet, X } from 'lucide-react';
 import type { ContractFilters } from '../../data/selectors';
 import type { TableSettings } from '../../hooks/useTableSettings';
@@ -9,7 +8,8 @@ import { STATUS_FILTER_LABELS } from '../../lib/status';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Controls';
 import { DatePicker } from '../ui/DatePicker';
-import { Tooltip } from '../ui/Tooltip';
+import { FilterChip } from '../ui/FilterChip';
+import { FilterField } from '../ui/FilterField';
 import { TableSettingsControls } from './TableSettingsControls';
 
 const costFilterFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -23,28 +23,6 @@ interface ActiveFilterChip {
   key: string;
   label: string;
   onRemove: () => void;
-}
-
-function FilterField({
-  label,
-  icon: Icon,
-  children,
-  className,
-}: {
-  label: string;
-  icon: LucideIcon;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-        <Icon size={12} className="shrink-0 text-muted/75" />
-        {label}
-      </span>
-      {children}
-    </div>
-  );
 }
 
 export interface FiltersBarProps {
@@ -169,6 +147,7 @@ export function FiltersBar({
             <TextInput
               ref={searchRef}
               type="search"
+              aria-label="Поиск по реестру договоров"
               icon={<Search size={16} />}
               placeholder=""
               value={searchValue}
@@ -196,11 +175,13 @@ export function FiltersBar({
             <div className="grid grid-cols-2 gap-2">
               <DatePicker
                 value={filters.dateFrom}
+                ariaLabel="Дата от"
                 max={filters.dateTo || undefined}
                 onChange={(value) => onPatch({ dateFrom: value })}
               />
               <DatePicker
                 value={filters.dateTo}
+                ariaLabel="Дата до"
                 min={filters.dateFrom || undefined}
                 onChange={(value) => onPatch({ dateTo: value })}
               />
@@ -258,20 +239,7 @@ export function FiltersBar({
               Применено
             </span>
             {activeChips.map((chip) => (
-              <Tooltip key={chip.key} content={`Убрать фильтр: ${chip.label}`}>
-                <button
-                  type="button"
-                  aria-label={`Убрать фильтр ${chip.label}`}
-                  onClick={chip.onRemove}
-                  className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft/70 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/60 hover:bg-accent-soft"
-                >
-                  <span className="max-w-[220px] truncate">{chip.label}</span>
-                  <X
-                    size={12}
-                    className="shrink-0 text-accent/70 transition-colors group-hover:text-accent"
-                  />
-                </button>
-              </Tooltip>
+              <FilterChip key={chip.key} label={chip.label} onRemove={chip.onRemove} />
             ))}
           </div>
         ) : null}

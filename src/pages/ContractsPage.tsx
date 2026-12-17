@@ -10,6 +10,7 @@ import { TableStats } from '../components/contracts/TableStats';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { ExportActions } from '../components/ui/ExportActions';
 import { ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { Tooltip } from '../components/ui/Tooltip';
 import {
@@ -26,6 +27,9 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { useTableSettings } from '../hooks/useTableSettings';
 import { excludeCisObjects } from '../lib/cis';
+import { cn } from '../lib/cn';
+import { defaultExportName } from '../lib/excel';
+import { extractLinks, stripLinks } from '../lib/links';
 import { buildReturnCardTarget, type ReturnCardTarget } from '../lib/returnCard';
 
 function parseId(value: string | null): number | null {
@@ -42,15 +46,21 @@ function ContractsSkeleton() {
         title="Договоры"
         description="Загружаем реестр договоров и связанные документы."
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
-            className="rounded-card border border-line bg-surface p-5 shadow-card"
+            className={cn(
+              'flex h-full items-start gap-2 rounded-card border border-line bg-surface p-2.5 shadow-card sm:gap-3 sm:p-3.5 lg:p-4',
+              index === 4 && 'col-span-2 sm:col-span-1',
+            )}
           >
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="mt-4 h-7 w-32" />
-            <Skeleton className="mt-3 h-3 w-40" />
+            <Skeleton className="size-7 shrink-0 rounded-lg sm:size-9 sm:rounded-xl" />
+            <div className="min-w-0 flex-1">
+              <Skeleton className="h-3 w-16 sm:h-3.5 sm:w-20" />
+              <Skeleton className="mt-2 h-4 w-20 sm:h-5 sm:w-24" />
+              <Skeleton className="mt-2 h-3 w-24 sm:w-28" />
+            </div>
           </div>
         ))}
       </div>
@@ -353,19 +363,60 @@ export function ContractsPage() {
         eyebrow="Реестр"
         title="Договоры"
         actions={
-          backToCard ? (
-            <Tooltip content={backToCard.title}>
-              <Button
-                size="sm"
-                onClick={() => navigate(backToCard.to)}
-                aria-label={backToCard.title}
-                className="border-accent/35 bg-accent-soft/60 text-accent hover:border-accent/55 hover:bg-accent-soft"
-              >
-                <ArrowLeft size={14} />
-                {backToCard.label}
-              </Button>
-            </Tooltip>
-          ) : undefined
+          <>
+            {backToCard ? (
+              <Tooltip content={backToCard.title}>
+                <Button
+                  size="sm"
+                  onClick={() => navigate(backToCard.to)}
+                  aria-label={backToCard.title}
+                  className="border-accent/35 bg-accent-soft/60 text-accent hover:border-accent/55 hover:bg-accent-soft"
+                >
+                  <ArrowLeft size={14} />
+                  {backToCard.label}
+                </Button>
+              </Tooltip>
+            ) : null}
+            <ExportActions
+              defaultFileName={defaultExportName('Договоры')}
+              getSheets={() => [
+                {
+                  name: 'Договоры',
+                  columns: [
+                    { header: 'ID A', format: 'integer' },
+                    { header: 'Объект' },
+                    { header: 'Работа' },
+                    { header: 'Подрядчик' },
+                    { header: 'Договор' },
+                    { header: 'Дата', format: 'date' },
+                    { header: 'Стоимость', format: 'money' },
+                    { header: 'Оплачено', format: 'money' },
+                    { header: 'Закрыто', format: 'money' },
+                    { header: 'К закрытию', format: 'money' },
+                    { header: 'Статус' },
+                  ],
+                  rows: filtered.map((row) => {
+                    const closed = closedByIdA.get(row.idA) ?? 0;
+                    const url = row.contractUrl || extractLinks(row.contract)[0];
+                    const contractLabel = stripLinks(row.contract) || row.contract || (url ? 'Договор' : '');
+                    return [
+                      row.idA,
+                      row.object,
+                      row.work,
+                      row.contractor,
+                      { text: contractLabel, url },
+                      row.date,
+                      row.cost,
+                      row.paid,
+                      closed,
+                      (row.paid ?? 0) - closed,
+                      row.statusA,
+                    ];
+                  }),
+                },
+              ]}
+            />
+          </>
         }
       />
 

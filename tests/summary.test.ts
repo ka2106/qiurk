@@ -3,11 +3,15 @@ import { resolve } from 'node:path';
 import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import {
+  aggregatePaymentPurposes,
   computeKpi,
   computeKpiFromSummary,
   contractedIds,
+  monthlyClosures,
+  monthlyClosuresFromSummary,
   monthlyPayments,
   monthlyPaymentsFromSummary,
+  paymentPurposesFromSummary,
   summarizeKs2Statuses,
   summarizeKs2StatusesFromSummary,
   type KpiSummary,
@@ -106,6 +110,33 @@ describe('summary.json', () => {
       expect(actual[index]?.label).toBe(point.label);
       expect(actual[index]?.count).toBe(point.count);
       expectClose(actual[index]?.amount ?? 0, point.amount);
+    });
+  });
+
+  it('совпадает по закрытиям по месяцам', () => {
+    const activeIds = contractedIds(contracts);
+    const expected = monthlyClosures(activeIds, related.ks2, related.upd);
+    const actual = monthlyClosuresFromSummary(summary);
+
+    expect(actual).toHaveLength(expected.length);
+    expected.forEach((point, index) => {
+      expect(actual[index]?.key).toBe(point.key);
+      expect(actual[index]?.label).toBe(point.label);
+      expectClose(actual[index]?.ks2 ?? 0, point.ks2);
+      expectClose(actual[index]?.upd ?? 0, point.upd);
+      expectClose(actual[index]?.total ?? 0, point.total);
+    });
+  });
+
+  it('совпадает по назначениям платежей', () => {
+    const expected = aggregatePaymentPurposes(contractedIds(contracts), related.oplaty);
+    const actual = paymentPurposesFromSummary(summary);
+
+    expect(actual).toHaveLength(expected.length);
+    expected.forEach((entry, index) => {
+      expect(actual[index]?.name).toBe(entry.name);
+      expect(actual[index]?.count).toBe(entry.count);
+      expectClose(actual[index]?.sum ?? 0, entry.sum);
     });
   });
 

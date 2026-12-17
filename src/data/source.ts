@@ -181,24 +181,64 @@ export function normalizeMeta(payload: unknown): QiurkMeta | null {
   };
 }
 
+function isRecord(value: unknown): value is RawRow {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isTuple(value: unknown, length: number): value is number[] {
+  return Array.isArray(value) && value.length === length && value.every(isFiniteNumber);
+}
+
+function failSummary(message: string): never {
+  throw new Error(`summary.json: ${message} — запустите npm run build:summary`);
+}
+
 export function normalizeSummary(payload: unknown): QiurkSummary {
-  if (!payload || typeof payload !== 'object') {
-    throw new Error('summary.json: ожидался объект');
-  }
+  if (!isRecord(payload)) failSummary('ожидался объект');
 
   const raw = payload as RawRow;
-  if (raw.version !== 1) {
-    throw new Error('summary.json: неподдерживаемая версия — запустите npm run build:summary');
+  if (raw.version !== 1) failSummary('неподдерживаемая версия');
+  if (!isRecord(raw.contracts)) failSummary('отсутствует объект contracts');
+  for (const [id, aggregate] of Object.entries(raw.contracts as RawRow)) {
+    if (!isRecord(aggregate) || !isTuple(aggregate.k, 8) || !isTuple(aggregate.u, 2) || !isTuple(aggregate.o, 2)) {
+      failSummary(`некорректный агрегат договора ${id}`);
+    }
   }
-  if (!raw.contracts || typeof raw.contracts !== 'object') {
-    throw new Error('summary.json: отсутствует объект contracts');
+  if (!Array.isArray(raw.ks2Statuses)) failSummary('отсутствует массив ks2Statuses');
+  for (const entry of raw.ks2Statuses) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.status !== 'string' ||
+      !isFiniteNumber(entry.count) ||
+      !isFiniteNumber(entry.sum)
+    ) {
+      failSummary('некорректная запись ks2Statuses');
+    }
   }
-  if (!Array.isArray(raw.ks2Statuses)) {
-    throw new Error('summary.json: отсутствует массив ks2Statuses');
+  if (!isRecord(raw.monthly)) failSummary('отсутствует объект monthly');
+  for (const [key, value] of Object.entries(raw.monthly as RawRow)) {
+    if (!isTuple(value, 2)) failSummary(`некорректный месяц monthly.${key}`);
   }
-  if (!raw.monthly || typeof raw.monthly !== 'object') {
-    throw new Error('summary.json: отсутствует объект monthly');
+  if (!isRecord(raw.monthlyClosures)) failSummary('отсутствует объект monthlyClosures');
+  for (const [key, value] of Object.entries(raw.monthlyClosures as RawRow)) {
+    if (!isTuple(value, 2)) failSummary(`некорректный месяц monthlyClosures.${key}`);
   }
+  if (!Array.isArray(raw.paymentPurposes)) failSummary('отсутствует массив paymentPurposes');
+  for (const entry of raw.paymentPurposes) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.name !== 'string' ||
+      !isFiniteNumber(entry.count) ||
+      !isFiniteNumber(entry.sum)
+    ) {
+      failSummary('некорректная запись paymentPurposes');
+    }
+  }
+  if (!isRecord(raw.counts)) failSummary('отсутствует объект counts');
 
   return raw as unknown as QiurkSummary;
 }
@@ -218,6 +258,13 @@ export async function fetchMeta(signal?: AbortSignal): Promise<QiurkMeta | null>
 let ks2Promise: Promise<Ks2Row[]> | null = null;
 let updPromise: Promise<UpdRow[]> | null = null;
 let oplatyPromise: Promise<OplataRow[]> | null = null;
+
+/** Сбрасывает кэш связанных файлов (например, при явной перезагрузке данных). */
+export function clearRelatedCache(): void {
+  ks2Promise = null;
+  updPromise = null;
+  oplatyPromise = null;
+}
 
 /** Кэшированная загрузка только оплат. */
 export function fetchOplatyCached(): Promise<OplataRow[]> {
@@ -266,10 +313,11 @@ export interface RelatedLoadResult {
 export const EMPTY_RELATED: RelatedData = { ks2: [], upd: [], oplaty: [] };
 
 export async function loadRelatedData(signal?: AbortSignal): Promise<RelatedLoadResult> {
+  void signal;
   const [ks2, upd, oplaty] = await Promise.allSettled([
-    fetchJson('ks2.json', signal).then(normalizeKs2),
-    fetchJson('upd.json', signal).then(normalizeUpd),
-    fetchJson('oplaty.json', signal).then(normalizeOplaty),
+    fetchKs2Cached(),
+    fetchUpdCached(),
+    fetchOplatyCached(),
   ]);
 
   const data: RelatedData = { ...EMPTY_RELATED };

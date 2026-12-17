@@ -3,10 +3,10 @@ import {
   Banknote,
   Building2,
   ChartNoAxesCombined,
-  ClipboardList,
   FileCheck2,
   FileText,
   Globe,
+  type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { cn } from '../../lib/cn';
@@ -18,14 +18,18 @@ import { Tooltip } from '../ui/Tooltip';
 import { LogoMark } from './LogoMark';
 import { ThemeToggle } from './ThemeToggle';
 
-const NAV_ITEMS = [
-  { to: '/contracts', label: 'Договоры', icon: FileText },
-  { to: '/closings', label: 'Закрытия', icon: FileCheck2 },
-  { to: '/entities', label: 'Карточки', icon: Building2 },
-  { to: '/unlinked-payments', label: 'Платежи вне реестра договоров', icon: Banknote },
-  { to: '/ks2-statuses', label: 'Статусы КС2', icon: ClipboardList },
-  { to: '/analytics', label: 'Аналитика', icon: ChartNoAxesCombined },
-] as const;
+const NAV_ITEMS: ReadonlyArray<{
+  to: string;
+  label: string;
+  shortLabel: string;
+  icon: LucideIcon;
+}> = [
+  { to: '/contracts', label: 'Договоры', shortLabel: 'Договоры', icon: FileText },
+  { to: '/closings', label: 'Закрытия', shortLabel: 'Закрытия', icon: FileCheck2 },
+  { to: '/entities', label: 'Объекты/подрядчики', shortLabel: 'Объекты', icon: Building2 },
+  { to: '/unlinked-payments', label: 'Платежи вне реестра', shortLabel: 'Платежи', icon: Banknote },
+  { to: '/analytics', label: 'Аналитика', shortLabel: 'Аналитика', icon: ChartNoAxesCombined },
+];
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
   return cn(
@@ -34,7 +38,7 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
   );
 }
 
-function DataStamp() {
+function DataStamp({ className }: { className?: string }) {
   const { meta, summaryState } = useQiurkData();
 
   if (!meta?.today) return null;
@@ -47,10 +51,42 @@ function DataStamp() {
         : 'bg-success';
 
   return (
-    <span className="hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] text-muted sm:inline-flex">
-      <span aria-hidden className={cn('size-1.5 rounded-full', dotClass)} />
+    <span
+      className={cn(
+        'hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] text-muted xl:inline-flex',
+        className,
+      )}
+    >
+      <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dotClass)} />
       {summaryState === 'loading' ? 'Загрузка агрегатов…' : `Данные на ${formatDate(meta.today)}`}
     </span>
+  );
+}
+
+function CisToggle() {
+  const { excludeCis, toggleExcludeCis } = useQiurkData();
+  const label = excludeCis
+    ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
+    : `Исключить из выборок ${CIS_OBJECTS_LABEL}`;
+
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-pressed={excludeCis}
+        onClick={toggleExcludeCis}
+        aria-label={label}
+        className={cn(
+          'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
+          excludeCis
+            ? 'border-accent bg-accent-soft text-accent'
+            : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
+        )}
+      >
+        <Globe size={14} />
+        СНГ
+      </button>
+    </Tooltip>
   );
 }
 
@@ -69,15 +105,14 @@ function FooterSummary() {
 
   return (
     <span>
-      Договоры: {formatNumber(counts['dogovory.json'])} · КС2:{' '}
-      {formatNumber(counts['ks2.json'])} · УПД: {formatNumber(counts['upd.json'])} · Оплаты:{' '}
-      {formatNumber(counts['oplaty.json'])}
+      Договоры: {formatNumber(counts['dogovory.json'])} · КС2: {formatNumber(counts['ks2.json'])} ·
+      УПД: {formatNumber(counts['upd.json'])} · Оплаты: {formatNumber(counts['oplaty.json'])}
     </span>
   );
 }
 
 export function AppShell() {
-  const { meta, excludeCis, toggleExcludeCis } = useQiurkData();
+  const { meta } = useQiurkData();
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -93,8 +128,8 @@ export function AppShell() {
       />
 
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <NavLink to="/contracts" className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex h-16 max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:gap-4 lg:px-8">
+          <NavLink to="/contracts" className="flex shrink-0 items-center gap-3">
             <LogoMark />
             <span className="min-w-0">
               <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">
@@ -106,66 +141,42 @@ export function AppShell() {
             </span>
           </NavLink>
 
-          <nav className="ml-4 hidden min-w-0 items-center gap-1 overflow-x-auto md:flex" aria-label="Основная навигация">
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          <nav
+            className="ml-3 hidden min-w-0 flex-1 items-center gap-1 lg:flex"
+            aria-label="Основная навигация"
+          >
+            {NAV_ITEMS.map(({ to, label, shortLabel, icon: Icon }) => (
               <NavLink key={to} to={to} className={navLinkClass}>
-                <Icon size={15} />
-                {label}
+                <Icon size={15} className="shrink-0" />
+                <span className="xl:hidden">{shortLabel}</span>
+                <span className="hidden xl:inline">{label}</span>
               </NavLink>
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
-            <Tooltip
-              content={
-                excludeCis
-                  ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
-                  : `Исключить из выборок ${CIS_OBJECTS_LABEL}`
-              }
-            >
-              <button
-                type="button"
-                aria-pressed={excludeCis}
-                onClick={toggleExcludeCis}
-                aria-label={
-                  excludeCis
-                    ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
-                    : `Исключить из выборок ${CIS_OBJECTS_LABEL}`
-                }
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
-                  excludeCis
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
-                )}
-              >
-                <Globe size={14} />
-                СНГ
-              </button>
-            </Tooltip>
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
             <DataStamp />
+            <CisToggle />
             <ThemeToggle />
           </div>
         </div>
 
-        <div className="border-t border-line/70 md:hidden">
-          <nav
-            className="flex gap-1 overflow-x-auto px-3 py-2"
-            aria-label="Основная навигация (мобильная)"
-          >
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} className={navLinkClass}>
-                <Icon size={15} />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
+        <nav
+          className="flex gap-1 overflow-x-auto border-t border-line/70 px-3 py-2 lg:hidden"
+          aria-label="Основная навигация (мобильная)"
+        >
+          {NAV_ITEMS.map(({ to, shortLabel, icon: Icon }) => (
+            <NavLink key={to} to={to} className={navLinkClass}>
+              <Icon size={15} />
+              {shortLabel}
+            </NavLink>
+          ))}
+        </nav>
       </header>
 
       <main
         id="main"
-        className="mx-auto w-full max-w-[1760px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        className="mx-auto w-full max-w-[1760px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8"
       >
         <Suspense
           fallback={

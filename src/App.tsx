@@ -3,13 +3,28 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from './components/layout/AppShell';
 import { TooltipProvider } from './components/ui/Tooltip';
 import { QiurkDataProvider } from './hooks/QiurkDataProvider';
-import { ContractsPage } from './pages/ContractsPage';
-import { ClosingsPage } from './pages/ClosingsPage';
-import { EntitiesPage } from './pages/EntitiesPage';
-import { Ks2StatusesPage } from './pages/Ks2StatusesPage';
-import { UnlinkedPaymentsPage } from './pages/UnlinkedPaymentsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RouteErrorPage } from './pages/RouteErrorPage';
+
+const ContractsPage = lazy(async () => {
+  const module = await import('./pages/ContractsPage');
+  return { default: module.ContractsPage };
+});
+
+const ClosingsPage = lazy(async () => {
+  const module = await import('./pages/ClosingsPage');
+  return { default: module.ClosingsPage };
+});
+
+const EntitiesPage = lazy(async () => {
+  const module = await import('./pages/EntitiesPage');
+  return { default: module.EntitiesPage };
+});
+
+const UnlinkedPaymentsPage = lazy(async () => {
+  const module = await import('./pages/UnlinkedPaymentsPage');
+  return { default: module.UnlinkedPaymentsPage };
+});
 
 const AnalyticsPage = lazy(async () => {
   const module = await import('./pages/AnalyticsPage');
@@ -30,7 +45,6 @@ const router = createBrowserRouter(
         { path: 'closings', element: <ClosingsPage /> },
         { path: 'entities', element: <EntitiesPage /> },
         { path: 'unlinked-payments', element: <UnlinkedPaymentsPage /> },
-        { path: 'ks2-statuses', element: <Ks2StatusesPage /> },
         { path: 'analytics', element: <AnalyticsPage /> },
         { path: '*', element: <NotFoundPage /> },
       ],

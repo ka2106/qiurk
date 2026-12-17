@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowLeft,
   Banknote,
@@ -17,350 +16,47 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { TableSettingsControls } from '../components/contracts/TableSettingsControls';
 import { PageHeader } from '../components/layout/PageHeader';
-import { Badge } from '../components/ui/Badge';
+import { ClosingsTable } from '../components/closings/ClosingsTable';
+import {
+  CLOSING_COLUMN_LABELS,
+  CLOSING_COLUMN_ORDER,
+  CLOSINGS_DENSITY_KEY,
+  CLOSINGS_HIDDEN_COLUMNS_KEY,
+  docFromKs2,
+  docFromUpd,
+  formatCostFilter,
+  parseCost,
+  parseKindFilter,
+  type ClosingDocRow,
+  type ClosingSortKey,
+  type KindFilter,
+} from '../components/closings/closingsModel';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { TextInput } from '../components/ui/Controls';
 import { DatePicker } from '../components/ui/DatePicker';
+import { ExportActions } from '../components/ui/ExportActions';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { FilterChip } from '../components/ui/FilterChip';
 import { MultiSelect } from '../components/ui/MultiSelect';
-import { SortableTh } from '../components/ui/SortableTh';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { StatCard } from '../components/ui/StatCard';
 import { Tooltip } from '../components/ui/Tooltip';
 import { contractedIds } from '../data/selectors';
 import { errorMessage, fetchKs2Cached, fetchUpdCached } from '../data/source';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
+import { useTableSettings } from '../hooks/useTableSettings';
 import { excludeCisObjects } from '../lib/cis';
 import { cn } from '../lib/cn';
+import { defaultExportName } from '../lib/excel';
 import { formatDate, formatMoney, formatMoneyCompact, formatNumber } from '../lib/format';
-import { extractLinks, stripLinks } from '../lib/links';
 import { buildReturnCardTarget, type ReturnCardTarget } from '../lib/returnCard';
-import { useSortState, type SortState } from '../lib/sort';
-import { statusLabel, statusTone } from '../lib/status';
+import { useSortState } from '../lib/sort';
+import { statusLabel } from '../lib/status';
 import type { Ks2Row, UpdRow } from '../types/qiurk';
-
-type ClosingKind = 'КС2' | 'УПД';
-type KindFilter = 'all' | 'ks2' | 'upd';
-type ClosingSortKey =
-  | 'kind'
-  | 'number'
-  | 'date'
-  | 'contract'
-  | 'object'
-  | 'contractor'
-  | 'amount'
-  | 'status';
-
-interface ClosingDocRow {
-  key: string;
-  idA: number;
-  contract: string;
-  object: string;
-  contractor: string;
-  work: string;
-  kind: ClosingKind;
-  number: string;
-  date: string;
-  amount: number | null;
-  status: string;
-  link: string;
-  search: string;
-}
-
-const thClass =
-  'sticky top-0 z-10 whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted';
-const tdClass = 'border-b border-line/60 px-3 py-2.5 align-middle text-[12px] text-ink-soft';
-
-function parseKindFilter(value: string | null): KindFilter {
-  if (value === 'ks2' || value === 'upd') return value;
-  return 'all';
-}
-
-function parseCost(value: string): number | null {
-  const normalized = value.trim().replace(',', '.');
-  if (!normalized) return null;
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-const costFilterFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-
-function formatCostFilter(value: string): string {
-  const parsed = parseCost(value);
-  return parsed === null ? value : costFilterFormat.format(parsed);
-}
-
-function docFromKs2(row: Ks2Row): ClosingDocRow {
-  const contract = stripLinks(row.contract) || row.contract || `idA ${row.idA}`;
-  return {
-    key: `ks2-${row.idH}-${row.ksNum}-${row.dateKs}`,
-    idA: row.idA,
-    contract,
-    object: row.object,
-    contractor: row.contractor,
-    work: row.work,
-    kind: 'КС2',
-    number: row.ksNum,
-    date: row.dateKs,
-    amount: row.sumKs,
-    status: row.status,
-    link: row.linkUrl || extractLinks(row.payment)[0] || '',
-    search: `${contract} ${row.object} ${row.contractor} ${row.work} ${row.ksNum}`.toLowerCase(),
-  };
-}
-
-function docFromUpd(row: UpdRow): ClosingDocRow {
-  const contract = stripLinks(row.contract) || row.contract || `idA ${row.idA}`;
-  return {
-    key: `upd-${row.idH}-${row.updNum}-${row.dateUpd}`,
-    idA: row.idA,
-    contract,
-    object: row.object,
-    contractor: row.contractor,
-    work: row.work,
-    kind: 'УПД',
-    number: row.updNum,
-    date: row.dateUpd,
-    amount: row.sumUpd,
-    status: '',
-    link: row.linkUrl || extractLinks(row.payment)[0] || '',
-    search: `${contract} ${row.object} ${row.contractor} ${row.work} ${row.updNum}`.toLowerCase(),
-  };
-}
-
-interface ClosingsTableProps {
-  rows: ClosingDocRow[];
-  sort: SortState<ClosingSortKey>;
-  onSort: (key: ClosingSortKey) => void;
-  selectedObjects: string[];
-  selectedContractors: string[];
-  onOpenContract: (idA: number) => void;
-  onToggleObject: (value: string) => void;
-  onToggleContractor: (value: string) => void;
-}
-
-function ClosingsTable({
-  rows,
-  sort,
-  onSort,
-  selectedObjects,
-  selectedContractors,
-  onOpenContract,
-  onToggleObject,
-  onToggleContractor,
-}: ClosingsTableProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const rowHeight = 46;
-  // TanStack Virtual несовместим с React Compiler; компонент сознательно не мемоизируется.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
-    overscan: 14,
-  });
-
-  useEffect(() => {
-    virtualizer.measure();
-  }, [virtualizer, rows.length]);
-
-  const virtualRows = virtualizer.getVirtualItems();
-  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
-  const paddingBottom =
-    virtualRows.length > 0
-      ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end
-      : 0;
-
-  return (
-    <div
-      ref={scrollRef}
-      role="region"
-      aria-label="Реестр закрытий"
-      tabIndex={0}
-      className="table-scroll h-[min(68vh,760px)] min-h-[420px] overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30"
-    >
-      <table className="w-full min-w-[1120px] table-fixed border-separate border-spacing-0 text-[12px]">
-        <colgroup>
-          <col style={{ width: 72 }} />
-          <col style={{ width: 110 }} />
-          <col style={{ width: 92 }} />
-          <col style={{ width: 230 }} />
-          <col style={{ width: 150 }} />
-          <col style={{ width: 190 }} />
-          <col style={{ width: 140 }} />
-          <col style={{ width: 140 }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <SortableTh label="Тип" sortKey="kind" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Номер" sortKey="number" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Дата" sortKey="date" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Договор" sortKey="contract" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Объект" sortKey="object" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Подрядчик" sortKey="contractor" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh
-              label="Сумма"
-              sortKey="amount"
-              sort={sort}
-              onSort={onSort}
-              className={thClass}
-              alignRight
-            />
-            <SortableTh
-              label="Статус"
-              sortKey="status"
-              sort={sort}
-              onSort={onSort}
-              className={thClass}
-              alignRight
-            />
-          </tr>
-        </thead>
-        <tbody>
-          {paddingTop > 0 ? (
-            <tr aria-hidden>
-              <td colSpan={8} className="h-0 p-0" style={{ height: paddingTop }} />
-            </tr>
-          ) : null}
-
-          {virtualRows.map((virtualRow) => {
-            const doc = rows[virtualRow.index];
-            const objectActive = selectedObjects.includes(doc.object);
-            const contractorActive = selectedContractors.includes(doc.contractor);
-
-            return (
-              <tr
-                key={doc.key}
-                style={{ height: rowHeight }}
-                className="transition-colors hover:bg-accent-soft/35"
-              >
-                <td className={tdClass}>
-                  <Badge tone={doc.kind === 'КС2' ? 'accent' : 'info'}>{doc.kind}</Badge>
-                </td>
-                <td className={cn(tdClass, 'whitespace-nowrap')}>
-                  {doc.number ? (
-                    doc.link ? (
-                      <Tooltip content="Открыть документ в новой вкладке">
-                        <a
-                          href={doc.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
-                        >
-                          {doc.number}
-                        </a>
-                      </Tooltip>
-                    ) : (
-                      <span className="font-medium text-ink">{doc.number}</span>
-                    )
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
-                  {formatDate(doc.date)}
-                </td>
-                <td className={tdClass}>
-                  <Tooltip content={`Открыть карточку договора: ${doc.contract}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenContract(doc.idA)}
-                      className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                    >
-                      {doc.contract}
-                    </button>
-                  </Tooltip>
-                </td>
-                <td className={tdClass}>
-                  <Tooltip
-                    content={
-                      objectActive
-                        ? `Снять фильтр по объекту: ${doc.object}`
-                        : `Фильтровать по объекту: ${doc.object}`
-                    }
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={objectActive}
-                      onClick={() => onToggleObject(doc.object)}
-                      className={cn(
-                        'inline-flex w-full items-center gap-1.5 truncate text-left transition-colors hover:text-accent',
-                        objectActive ? 'text-accent' : 'text-ink-soft',
-                      )}
-                    >
-                      {objectActive ? (
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
-                      ) : null}
-                      <span className="truncate">{doc.object || '—'}</span>
-                    </button>
-                  </Tooltip>
-                </td>
-                <td className={tdClass}>
-                  <Tooltip
-                    content={
-                      contractorActive
-                        ? `Снять фильтр по подрядчику: ${doc.contractor}`
-                        : `Фильтровать по подрядчику: ${doc.contractor}`
-                    }
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={contractorActive}
-                      onClick={() => onToggleContractor(doc.contractor)}
-                      className={cn(
-                        'inline-flex w-full items-center gap-1.5 truncate text-left transition-colors hover:text-accent',
-                        contractorActive ? 'text-accent' : 'text-ink-soft',
-                      )}
-                    >
-                      {contractorActive ? (
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
-                      ) : null}
-                      <span className="truncate">{doc.contractor || '—'}</span>
-                    </button>
-                  </Tooltip>
-                </td>
-                <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
-                  {formatMoney(doc.amount)}
-                </td>
-                <td className={cn(tdClass, 'text-right')}>
-                  {doc.status ? (
-                    <Badge tone={statusTone(doc.status)}>{statusLabel(doc.status)}</Badge>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-
-          {paddingBottom > 0 ? (
-            <tr aria-hidden>
-              <td colSpan={8} className="h-0 p-0" style={{ height: paddingBottom }} />
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <Tooltip content={`Убрать фильтр: ${label}`}>
-      <button
-        type="button"
-        aria-label={`Убрать фильтр: ${label}`}
-        onClick={onRemove}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft/70 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/60"
-      >
-        <span className="max-w-[240px] truncate">{label}</span>
-        <X size={12} className="shrink-0 text-accent/70" />
-      </button>
-    </Tooltip>
-  );
-}
 
 export function ClosingsPage() {
   usePageTitle('Закрытия');
@@ -515,7 +211,6 @@ export function ClosingsPage() {
       ),
     [allDocs],
   );
-
   const preStatusFiltered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const fromCost = parseCost(costFrom);
@@ -593,11 +288,13 @@ export function ClosingsPage() {
               ? a.number
               : key === 'contract'
                 ? a.contract
-                : key === 'object'
-                  ? a.object
-                  : key === 'contractor'
-                    ? a.contractor
-                    : a.status;
+                : key === 'work'
+                  ? a.work
+                  : key === 'object'
+                    ? a.object
+                    : key === 'contractor'
+                      ? a.contractor
+                      : a.status;
         const valueB =
           key === 'kind'
             ? b.kind
@@ -605,11 +302,13 @@ export function ClosingsPage() {
               ? b.number
               : key === 'contract'
                 ? b.contract
-                : key === 'object'
-                  ? b.object
-                  : key === 'contractor'
-                    ? b.contractor
-                    : b.status;
+                : key === 'work'
+                  ? b.work
+                  : key === 'object'
+                    ? b.object
+                    : key === 'contractor'
+                      ? b.contractor
+                      : b.status;
         diff = valueA.localeCompare(valueB, 'ru', { numeric: true });
       }
       return desc ? -diff : diff;
@@ -627,6 +326,7 @@ export function ClosingsPage() {
     let ks2PaidCount = 0;
     let ks2WorkSum = 0;
     let ks2WorkCount = 0;
+    let ks2WaitingSum = 0;
     let ks2WaitingCount = 0;
     const objectsSet = new Set<string>();
     const contractorsSet = new Set<string>();
@@ -644,6 +344,7 @@ export function ClosingsPage() {
           ks2PaidSum += amount;
         } else if (status === 'ожидаем кс') {
           ks2WaitingCount++;
+          ks2WaitingSum += amount;
         } else {
           ks2WorkCount++;
           ks2WorkSum += amount;
@@ -663,6 +364,7 @@ export function ClosingsPage() {
       ks2PaidCount,
       ks2WorkSum,
       ks2WorkCount,
+      ks2WaitingSum,
       ks2WaitingCount,
       objectsCount: objectsSet.size,
       contractorsCount: contractorsSet.size,
@@ -678,6 +380,7 @@ export function ClosingsPage() {
     ks2PaidCount,
     ks2WorkSum,
     ks2WorkCount,
+    ks2WaitingSum,
     ks2WaitingCount,
     objectsCount,
     contractorsCount,
@@ -693,6 +396,13 @@ export function ClosingsPage() {
     (costFrom.trim() ? 1 : 0) +
     (costTo.trim() ? 1 : 0) +
     (searchTerm.trim() ? 1 : 0);
+
+  const tableSettings = useTableSettings({
+    densityKey: CLOSINGS_DENSITY_KEY,
+    hiddenKey: CLOSINGS_HIDDEN_COLUMNS_KEY,
+    columns: CLOSING_COLUMN_LABELS,
+  });
+  const { density, hiddenColumns } = tableSettings;
 
   const patchObjects = (values: string[]) =>
     updateParams((next) => {
@@ -765,15 +475,34 @@ export function ClosingsPage() {
     navigate(`/contracts?contract=${idA}`, { state: location.state });
   };
 
+  const openObjectCard = (value: string) => {
+    navigate(`/entities?objectCard=${encodeURIComponent(value)}`, {
+      state: { cardDepth: 2 },
+    });
+  };
+
+  const openContractorCard = (value: string) => {
+    navigate(`/entities?contractorCard=${encodeURIComponent(value)}`, {
+      state: { cardDepth: 2 },
+    });
+  };
+
   if (contractsState === 'loading') {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader eyebrow="Реестр" title="Закрытия" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="rounded-card border border-line bg-surface p-5 shadow-card">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="mt-4 h-7 w-32" />
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-6">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div
+              key={index}
+              className="flex h-full items-start gap-2 rounded-card border border-line bg-surface p-2.5 shadow-card sm:gap-3 sm:p-3.5 lg:p-4"
+            >
+              <Skeleton className="size-7 shrink-0 rounded-lg sm:size-9 sm:rounded-xl" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className="h-3 w-16 sm:w-20" />
+                <Skeleton className="mt-2 h-4 w-20 sm:h-5 sm:w-24" />
+                <Skeleton className="mt-2 h-3 w-14 sm:w-16" />
+              </div>
             </div>
           ))}
         </div>
@@ -835,77 +564,168 @@ export function ClosingsPage() {
         eyebrow="Реестр"
         title="Закрытия"
         actions={
-          backToCard ? (
-            <Tooltip content={backToCard.title}>
-              <Button
-                size="sm"
-                onClick={() => navigate(backToCard.to)}
-                aria-label={backToCard.title}
-                className="border-accent/35 bg-accent-soft/60 text-accent hover:border-accent/55 hover:bg-accent-soft"
-              >
-                <ArrowLeft size={14} />
-                {backToCard.label}
-              </Button>
-            </Tooltip>
-          ) : undefined
+          <>
+            {backToCard ? (
+              <Tooltip content={backToCard.title}>
+                <Button
+                  size="sm"
+                  onClick={() => navigate(backToCard.to)}
+                  aria-label={backToCard.title}
+                  className="border-accent/35 bg-accent-soft/60 text-accent hover:border-accent/55 hover:bg-accent-soft"
+                >
+                  <ArrowLeft size={14} />
+                  {backToCard.label}
+                </Button>
+              </Tooltip>
+            ) : null}
+            <ExportActions
+              defaultFileName={defaultExportName('Закрытия')}
+              disabled={relatedLoading}
+              getSheets={() => [
+                {
+                  name: 'Закрытия',
+                  columns: [
+                    { header: 'Тип' },
+                    { header: 'Номер' },
+                    { header: 'Дата', format: 'date' },
+                    { header: 'Договор' },
+                    { header: 'Вид работ' },
+                    { header: 'Объект' },
+                    { header: 'Подрядчик' },
+                    { header: 'Сумма', format: 'money' },
+                    { header: 'Статус' },
+                  ],
+                  rows: sorted.map((doc) => [
+                    doc.kind,
+                    { text: doc.number || '—', url: doc.link || undefined },
+                    doc.date,
+                    doc.contract,
+                    doc.work,
+                    doc.object,
+                    doc.contractor,
+                    doc.amount,
+                    doc.status ? statusLabel(doc.status) : '',
+                  ]),
+                },
+              ]}
+            />
+          </>
         }
       />
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-6">
         <StatCard
           label="Сумма"
-          value={formatMoney(totalSum)}
+          value={formatMoneyCompact(totalSum)}
+          valueTitle={formatMoney(totalSum)}
           hint={`${formatNumber(filtered.length)} шт.`}
           icon={Banknote}
           tone="accent"
-          size="compact"
           loading={relatedLoading}
         />
         <StatCard
           label="КС2"
-          value={formatMoney(ks2Sum)}
+          value={formatMoneyCompact(ks2Sum)}
+          valueTitle={formatMoney(ks2Sum)}
           hint={`${formatNumber(ks2Count)} шт.`}
           icon={ClipboardList}
           tone="info"
-          size="compact"
           loading={relatedLoading}
         />
         <StatCard
           label="УПД"
-          value={formatMoney(updSum)}
+          value={formatMoneyCompact(updSum)}
+          valueTitle={formatMoney(updSum)}
           hint={`${formatNumber(updCount)} шт.`}
           icon={FileCheck2}
           tone="success"
-          size="compact"
           loading={relatedLoading}
         />
         <StatCard
           label="КС2 оплачено"
-          value={formatMoney(ks2PaidSum)}
+          value={formatMoneyCompact(ks2PaidSum)}
+          valueTitle={formatMoney(ks2PaidSum)}
           hint={`${formatNumber(ks2PaidCount)} шт.`}
           icon={CheckCircle2}
           tone="success"
-          size="compact"
           loading={relatedLoading}
         />
         <StatCard
           label="КС2 в работе"
-          value={formatMoney(ks2WorkSum)}
+          value={formatMoneyCompact(ks2WorkSum)}
+          valueTitle={formatMoney(ks2WorkSum)}
           hint={`${formatNumber(ks2WorkCount)} шт.`}
           icon={Clock}
           tone="info"
-          size="compact"
           loading={relatedLoading}
         />
         <StatCard
           label="Ожидаем КС"
-          value={formatNumber(ks2WaitingCount)}
+          value={formatMoneyCompact(ks2WaitingSum)}
+          valueTitle={formatMoney(ks2WaitingSum)}
+          hint={`${formatNumber(ks2WaitingCount)} шт.`}
           icon={Hourglass}
           tone="warning"
-          size="compact"
           loading={relatedLoading}
         />
       </div>
+
+      <Card className="px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-start gap-2">
+          <span className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+            <ClipboardList size={12} /> Статусы КС2
+          </span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-1">
+            {relatedLoading ? (
+              Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} className="h-7 w-28 rounded-lg" />
+              ))
+            ) : statusStats.length === 0 ? (
+              <span className="px-1 text-[11px] text-muted">Нет КС2 в выборке</span>
+            ) : (
+              statusStats.map((entry) => {
+                const active = selectedStatuses.includes(entry.status);
+                return (
+                  <Tooltip
+                    key={entry.status}
+                    content={`${entry.status}: ${formatNumber(entry.count)} шт. · ${formatMoney(entry.sum)}`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleStatus(entry.status)}
+                      className={cn(
+                        'inline-flex items-baseline gap-1.5 rounded-lg px-2 py-1 text-left text-[11px] transition-colors',
+                        active
+                          ? 'bg-accent-soft text-accent'
+                          : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
+                      )}
+                    >
+                      <span className="font-medium">{entry.status}</span>
+                      <span
+                        className={cn(
+                          'text-[11px] font-semibold tabular-nums',
+                          active ? 'text-accent' : 'text-muted',
+                        )}
+                      >
+                        {formatNumber(entry.count)}
+                      </span>
+                      <span
+                        className={cn(
+                          'text-[10px] tabular-nums',
+                          active ? 'text-accent/70' : 'text-muted/75',
+                        )}
+                      >
+                        {formatMoneyCompact(entry.sum)}
+                      </span>
+                    </button>
+                  </Tooltip>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </Card>
 
       <Card className="overflow-hidden">
         <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
@@ -917,6 +737,7 @@ export function ClosingsPage() {
                 </span>
                 <TextInput
                   type="search"
+                  aria-label="Поиск по закрытиям"
                   icon={<Search size={16} />}
                   placeholder=""
                   value={search}
@@ -943,11 +764,13 @@ export function ClosingsPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <DatePicker
                     value={dateFrom}
+                    ariaLabel="Дата от"
                     max={dateTo || undefined}
                     onChange={(value) => patchParam('dateFrom', value)}
                   />
                   <DatePicker
                     value={dateTo}
+                    ariaLabel="Дата до"
                     min={dateFrom || undefined}
                     onChange={(value) => patchParam('dateTo', value)}
                   />
@@ -980,53 +803,47 @@ export function ClosingsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
                   Тип
                 </span>
-                <div className="inline-flex h-10 items-center gap-1 rounded-xl border border-line bg-surface p-1">
-                  {(
-                    [
-                      { value: 'all' as const, label: 'Все' },
-                      { value: 'ks2' as const, label: 'КС2' },
-                      { value: 'upd' as const, label: 'УПД' },
-                    ]
-                  ).map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={kindFilter === option.value}
-                      onClick={() => patchKind(option.value)}
-                      className={cn(
-                        'h-8 rounded-lg px-3 text-[12px] font-medium transition-colors',
-                        kindFilter === option.value
-                          ? 'bg-accent-soft text-accent'
-                          : 'text-muted hover:bg-surface-2 hover:text-ink',
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  value={kindFilter}
+                  options={[
+                    { value: 'all', label: 'Все' },
+                    { value: 'ks2', label: 'КС2' },
+                    { value: 'upd', label: 'УПД' },
+                  ]}
+                  onChange={patchKind}
+                  ariaLabel="Тип документа"
+                  className="h-10 w-fit"
+                />
               </div>
 
-              <Button
-                onClick={reset}
-                disabled={activeFiltersCount === 0}
-                className={cn(
-                  'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
-                  activeFiltersCount > 0 &&
-                    'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
-                )}
-              >
-                <RotateCcw size={15} />
-                Сбросить
-                {activeFiltersCount > 0 ? (
-                  <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
-                    {activeFiltersCount}
-                  </span>
-                ) : null}
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  onClick={reset}
+                  disabled={activeFiltersCount === 0}
+                  className={cn(
+                    'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
+                    activeFiltersCount > 0 &&
+                      'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
+                  )}
+                >
+                  <RotateCcw size={15} />
+                  Сбросить
+                  {activeFiltersCount > 0 ? (
+                    <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
+                      {activeFiltersCount}
+                    </span>
+                  ) : null}
+                </Button>
+                <TableSettingsControls
+                  settings={tableSettings}
+                  columns={CLOSING_COLUMN_ORDER}
+                  columnLabels={CLOSING_COLUMN_LABELS}
+                />
+              </div>
             </div>
 
             {activeFiltersCount > 0 ? (
@@ -1100,13 +917,14 @@ export function ClosingsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 border-b border-line bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 px-4 py-3 sm:grid-cols-2 sm:px-5">
+        <div className="grid grid-cols-1 gap-2.5 border-b border-line bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 px-4 py-3 sm:grid-cols-3 sm:px-5">
           <MultiSelect
             tile={{
               icon: MapPin,
               label: 'Объекты',
               tone: 'bg-info-soft text-info',
               value: relatedLoading ? '…' : formatNumber(objectsCount),
+              hint: 'нажмите для фильтра',
             }}
             options={objectOptions}
             selected={selectedObjects}
@@ -1120,6 +938,7 @@ export function ClosingsPage() {
               label: 'Подрядчики',
               tone: 'bg-success-soft text-success',
               value: relatedLoading ? '…' : formatNumber(contractorsCount),
+              hint: 'нажмите для фильтра',
             }}
             options={contractorOptions}
             selected={selectedContractors}
@@ -1127,61 +946,20 @@ export function ClosingsPage() {
             placeholder="Все подрядчики"
             searchPlaceholder="Поиск подрядчика…"
           />
-        </div>
-
-        <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
-          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-            <ClipboardList size={12} /> Статусы КС2
-          </span>
-          <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
-            {relatedLoading ? (
-              Array.from({ length: 5 }).map((_, index) => (
-                <Skeleton key={index} className="h-7 w-28 rounded-lg" />
-              ))
-            ) : statusStats.length === 0 ? (
-              <span className="px-1 text-[11px] text-muted">Нет КС2 в выборке</span>
-            ) : (
-              statusStats.map((entry) => {
-                const active = selectedStatuses.includes(entry.status);
-                return (
-                  <Tooltip
-                    key={entry.status}
-                    content={`${entry.status}: ${formatNumber(entry.count)} шт. · ${formatMoney(entry.sum)}`}
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleStatus(entry.status)}
-                      className={cn(
-                        'inline-flex items-baseline gap-1.5 rounded-lg px-2 py-1 text-left text-[11px] transition-colors',
-                        active
-                          ? 'bg-accent-soft text-accent'
-                          : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
-                      )}
-                    >
-                      <span className="font-medium">{entry.status}</span>
-                      <span
-                        className={cn(
-                          'text-[11px] font-semibold tabular-nums',
-                          active ? 'text-accent' : 'text-muted',
-                        )}
-                      >
-                        {formatNumber(entry.count)}
-                      </span>
-                      <span
-                        className={cn(
-                          'text-[10px] tabular-nums',
-                          active ? 'text-accent/70' : 'text-muted/75',
-                        )}
-                      >
-                        {formatMoneyCompact(entry.sum)}
-                      </span>
-                    </button>
-                  </Tooltip>
-                );
-              })
-            )}
-          </div>
+          <MultiSelect
+            tile={{
+              icon: ClipboardList,
+              label: 'Статусы КС2',
+              tone: 'bg-warning-soft text-warning',
+              value: relatedLoading ? '…' : formatNumber(statusStats.length),
+              hint: 'нажмите для фильтра',
+            }}
+            options={statusStats.map((entry) => entry.status)}
+            selected={selectedStatuses}
+            onChange={patchStatuses}
+            placeholder="Все статусы"
+            searchPlaceholder="Поиск статуса…"
+          />
         </div>
 
         {relatedLoading ? (
@@ -1203,8 +981,12 @@ export function ClosingsPage() {
             selectedObjects={selectedObjects}
             selectedContractors={selectedContractors}
             onOpenContract={openContract}
+            onOpenObjectCard={openObjectCard}
+            onOpenContractorCard={openContractorCard}
             onToggleObject={toggleObject}
             onToggleContractor={toggleContractor}
+            hiddenColumns={hiddenColumns}
+            density={density}
           />
         )}
 

@@ -1,32 +1,52 @@
-import { useEffect, useMemo } from 'react';
-import { Building2, Layers, Users, Wallet } from 'lucide-react';
-import { ContractorsList } from '../components/analytics/ContractorsList';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Banknote, CircleDollarSign, FileCheck2, Wallet } from 'lucide-react';
+import { DynamicsChart, type DynamicsPoint } from '../components/analytics/DynamicsChart';
 import { Ks2Donut } from '../components/analytics/Ks2Donut';
-import { PaymentsChart } from '../components/analytics/PaymentsChart';
-import { TopObjectsChart } from '../components/analytics/TopObjectsChart';
+import { TopEntitiesList, type TopEntityMetric } from '../components/analytics/TopEntitiesList';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/Button';
-import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
-import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { Card, CardHeader, CardTitle } from '../components/ui/Card';
+import { ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { StatCard } from '../components/ui/StatCard';
 import {
+  aggregateByEntity,
   computeKpiFromSummary,
   contractedIds,
   EMPTY_KPI,
   EMPTY_KS2_SUMMARY,
+  monthlyClosures,
+  monthlyClosuresFromSummary,
   monthlyPayments,
   monthlyPaymentsFromSummary,
   summarizeKs2Statuses,
   summarizeKs2StatusesFromSummary,
-  topCategories,
+  type EntitySummaryRow,
 } from '../data/selectors';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { excludeCisObjects } from '../lib/cis';
-import { formatMoneyCompact, formatNumber } from '../lib/format';
+import { formatMoney, formatMoneyCompact, formatNumber, formatPercent } from '../lib/format';
+
+type PeriodKey = '12m' | '2025' | '2026' | 'all';
+
+const PERIOD_OPTIONS: ReadonlyArray<{ value: PeriodKey; label: string }> = [
+  { value: '12m', label: '12 мес' },
+  { value: '2025', label: '2025' },
+  { value: '2026', label: '2026' },
+  { value: 'all', label: 'Всё' },
+];
+
+const TOP_METRIC_OPTIONS: ReadonlyArray<{ value: TopEntityMetric; label: string }> = [
+  { value: 'cost', label: 'Сумма' },
+  { value: 'paid', label: 'Оплачено' },
+  { value: 'remainder', label: 'К закрытию' },
+];
 
 export function AnalyticsPage() {
   usePageTitle('Аналитика');
+  const navigate = useNavigate();
 
   const {
     contracts,
@@ -43,6 +63,9 @@ export function AnalyticsPage() {
     reload,
   } = useQiurkData();
 
+  const [period, setPeriod] = useState<PeriodKey>('all');
+  const [topMetric, setTopMetric] = useState<TopEntityMetric>('cost');
+
   const baseContracts = useMemo(
     () => (excludeCis ? excludeCisObjects(contracts) : contracts),
     [contracts, excludeCis],
@@ -56,6 +79,7 @@ export function AnalyticsPage() {
     () => (dataSummary ? computeKpiFromSummary(baseContracts, dataSummary) : EMPTY_KPI),
     [baseContracts, dataSummary],
   );
+
   const monthly = useMemo(() => {
     if (!dataSummary) return [];
     if (excludeCis) {
@@ -65,6 +89,48 @@ export function AnalyticsPage() {
     }
     return monthlyPaymentsFromSummary(dataSummary);
   }, [dataSummary, excludeCis, relatedState, baseContracts, related.oplaty]);
+
+  const closures = useMemo(() => {
+    if (!dataSummary) return [];
+    if (excludeCis) {
+      return relatedState === 'ready'
+        ? monthlyClosures(contractedIds(baseContracts), related.ks2, related.upd)
+        : [];
+    }
+    return monthlyClosuresFromSummary(dataSummary);
+  }, [dataSummary, excludeCis, relatedState, baseContracts, related.ks2, related.upd]);
+
+  const dynamics = useMemo<DynamicsPoint[]>(() => {
+    const map = new Map<string, DynamicsPoint>();
+    for (const point of monthly) {
+      map.set(point.key, {
+        key: point.key,
+        label: point.label,
+        payments: point.amount,
+        closed: 0,
+      });
+    }
+    for (const point of closures) {
+      const existing = map.get(point.key);
+      if (existing) existing.closed = point.total;
+      else {
+        map.set(point.key, {
+          key: point.key,
+          label: point.label,
+          payments: 0,
+          closed: point.total,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }, [monthly, closures]);
+
+  const visibleDynamics = useMemo(() => {
+    if (period === 'all') return dynamics;
+    if (period === '12m') return dynamics.slice(-12);
+    return dynamics.filter((point) => point.key.startsWith(period));
+  }, [dynamics, period]);
+
   const ks2 = useMemo(() => {
     if (!dataSummary) return EMPTY_KS2_SUMMARY;
     if (excludeCis) {
@@ -74,36 +140,56 @@ export function AnalyticsPage() {
     }
     return summarizeKs2StatusesFromSummary(dataSummary);
   }, [dataSummary, excludeCis, relatedState, baseContracts, related.ks2]);
-  const objects = useMemo(() => topCategories(baseContracts, 'object', 10), [baseContracts]);
+
+  const objects = useMemo(
+    () => (dataSummary ? aggregateByEntity(baseContracts, 'object', dataSummary) : []),
+    [baseContracts, dataSummary],
+  );
   const contractors = useMemo(
-    () => topCategories(baseContracts, 'contractor', 8),
-    [baseContracts],
+    () => (dataSummary ? aggregateByEntity(baseContracts, 'contractor', dataSummary) : []),
+    [baseContracts, dataSummary],
   );
 
-  const averageContract =
-    kpi.contractedUnique > 0 ? kpi.contractedCost / kpi.contractedUnique : 0;
+  const topObjects = useMemo(() => {
+    const valueOf = (row: EntitySummaryRow) =>
+      topMetric === 'cost' ? row.cost : topMetric === 'paid' ? row.paid : row.remainder;
+    return [...objects]
+      .sort((a, b) => valueOf(b) - valueOf(a) || a.name.localeCompare(b.name, 'ru'))
+      .slice(0, 10);
+  }, [objects, topMetric]);
+
+  const topContractors = useMemo(() => {
+    const valueOf = (row: EntitySummaryRow) =>
+      topMetric === 'cost' ? row.cost : topMetric === 'paid' ? row.paid : row.remainder;
+    return [...contractors]
+      .sort((a, b) => valueOf(b) - valueOf(a) || a.name.localeCompare(b.name, 'ru'))
+      .slice(0, 10);
+  }, [contractors, topMetric]);
+
   const loading = summaryState === 'loading' || (excludeCis && relatedState !== 'ready');
 
   if (contractsState === 'loading') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Аналитика" title="Аналитика" description="Загружаем данные." />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PageHeader eyebrow="Аналитика" title="Аналитика" />
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="rounded-card border border-line bg-surface p-5 shadow-card">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="mt-4 h-7 w-32" />
+            <div
+              key={index}
+              className="flex h-full items-start gap-2 rounded-card border border-line bg-surface p-2.5 shadow-card sm:gap-3 sm:p-3.5 lg:p-4"
+            >
+              <Skeleton className="size-7 shrink-0 rounded-lg sm:size-9 sm:rounded-xl" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className="h-3 w-20 sm:h-3.5 sm:w-24" />
+                <Skeleton className="mt-2 h-4 w-20 sm:h-5 sm:w-28" />
+                <Skeleton className="mt-2 h-3 w-16 sm:w-20" />
+              </div>
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-          <Card className="p-5 lg:col-span-3">
-            <Skeleton className="h-[280px] w-full" />
-          </Card>
-          <Card className="p-5">
-            <Skeleton className="h-[280px] w-full" />
-          </Card>
-        </div>
+        <Card className="p-5">
+          <Skeleton className="h-[340px] w-full" />
+        </Card>
       </div>
     );
   }
@@ -161,97 +247,138 @@ export function AnalyticsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Сводка"
-        title="Аналитика"
-        description="Сводная картина по законтрактованным договорам: динамика оплат, структура КС2 и концентрация по объектам и подрядчикам."
-      />
+      <PageHeader eyebrow="Сводка" title="Аналитика" />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <StatCard
-          label="Средний договор"
-          value={formatMoneyCompact(averageContract)}
-          hint={`${formatNumber(kpi.contractedUnique)} уникальных договоров`}
+          label="Сумма договоров"
+          value={formatMoneyCompact(kpi.contractedCost)}
+          valueTitle={formatMoney(kpi.contractedCost)}
+          hint={loading ? '…' : `${formatNumber(kpi.contractedUnique)} договоров`}
           icon={Wallet}
-          tone="accent"
-        />
-        <StatCard
-          label="Объектов"
-          value={formatNumber(kpi.objectCount)}
-          hint="в законтрактованных строках"
-          icon={Building2}
-          tone="success"
-        />
-        <StatCard
-          label="Подрядчиков"
-          value={formatNumber(kpi.contractorCount)}
-          hint="уникальных контрагентов"
-          icon={Users}
           tone="info"
+          loading={loading}
         />
         <StatCard
-          label="Видов работ"
-          value={formatNumber(kpi.workKinds)}
-          hint="уникальных формулировок"
-          icon={Layers}
-          tone="warning"
+          label="Оплачено"
+          value={formatMoneyCompact(kpi.contractedPaid)}
+          valueTitle={formatMoney(kpi.contractedPaid)}
+          hint={loading ? '…' : `${formatPercent(kpi.paidShare)} от суммы`}
+          icon={Banknote}
+          tone="accent"
+          loading={loading}
+        />
+        <StatCard
+          label="Закрыто"
+          value={formatMoneyCompact(kpi.closedSum)}
+          valueTitle={formatMoney(kpi.closedSum)}
+          hint={loading ? '…' : `${formatPercent(kpi.closureShare)} от оплат`}
+          icon={FileCheck2}
+          tone="success"
+          loading={loading}
+        />
+        <StatCard
+          label="К закрытию"
+          value={formatMoneyCompact(kpi.remainder)}
+          valueTitle={formatMoney(kpi.remainder)}
+          hint={loading ? '…' : 'оплачено − закрыто'}
+          icon={CircleDollarSign}
+          tone={kpi.remainder < 0 ? 'danger' : 'neutral'}
+          loading={loading}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+        <Card className="lg:col-span-5">
           <CardHeader>
-            <div>
-              <CardTitle>Оплаты по месяцам</CardTitle>
-              <CardDescription>
-                Сумма платежей по законтрактованным договорам, включая промежутки без оплат
-              </CardDescription>
-            </div>
+            <CardTitle>Динамика оплат и закрытий</CardTitle>
+            <SegmentedControl
+              value={period}
+              options={PERIOD_OPTIONS}
+              onChange={setPeriod}
+              ariaLabel="Период графика"
+            />
           </CardHeader>
-          <div className="px-2 pb-4 sm:px-4">
-            {loading ? <Skeleton className="h-[280px] w-full" /> : <PaymentsChart data={monthly} />}
-          </div>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <div>
-              <CardTitle>КС2 по статусам</CardTitle>
-              <CardDescription>Количество и сумма актов</CardDescription>
-            </div>
-          </CardHeader>
-          <div className="px-4 pb-4">
-            {loading ? <Skeleton className="h-[380px] w-full" /> : <Ks2Donut summary={ks2} />}
+          <div className="px-3 pb-4 sm:px-5">
+            {loading ? (
+              <Skeleton className="h-[360px] w-full" />
+            ) : (
+              <DynamicsChart data={visibleDynamics} />
+            )}
           </div>
         </Card>
 
         <Card className="lg:col-span-3">
           <CardHeader>
-            <div>
-              <CardTitle>Топ-10 объектов</CardTitle>
-              <CardDescription>По сумме договоров со статусом «законтрактован»</CardDescription>
-            </div>
+            <CardTitle>Топ-10 объектов</CardTitle>
+            <SegmentedControl
+              value={topMetric}
+              options={TOP_METRIC_OPTIONS}
+              onChange={setTopMetric}
+              ariaLabel="Метрика топов"
+            />
           </CardHeader>
-          <div className="px-2 pb-4 sm:px-4">
+          <div className="px-3 pb-4 sm:px-5">
             {loading ? (
               <Skeleton className="h-[300px] w-full" />
-            ) : objects.length === 0 ? (
-              <EmptyState title="Нет данных по объектам" />
             ) : (
-              <TopObjectsChart data={objects} />
+              <TopEntitiesList
+                items={topObjects}
+                metric={topMetric}
+                kind="object"
+                onOpen={(name) =>
+                  navigate(`/entities?objectCard=${encodeURIComponent(name)}`, {
+                    state: { cardDepth: 2 },
+                  })
+                }
+              />
             )}
           </div>
         </Card>
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <div>
-              <CardTitle>Топ-8 подрядчиков</CardTitle>
-              <CardDescription>По сумме договоров</CardDescription>
-            </div>
+            <CardTitle>Топ-10 подрядчиков</CardTitle>
+            <SegmentedControl
+              value={topMetric}
+              options={TOP_METRIC_OPTIONS}
+              onChange={setTopMetric}
+              ariaLabel="Метрика топов"
+            />
           </CardHeader>
-          <div className="px-4 pb-4">
-            {loading ? <Skeleton className="h-[300px] w-full" /> : <ContractorsList data={contractors} />}
+          <div className="px-3 pb-4 sm:px-5">
+            {loading ? (
+              <Skeleton className="h-[300px] w-full" />
+            ) : (
+              <TopEntitiesList
+                items={topContractors}
+                metric={topMetric}
+                kind="contractor"
+                onOpen={(name) =>
+                  navigate(`/entities?contractorCard=${encodeURIComponent(name)}`, {
+                    state: { cardDepth: 2 },
+                  })
+                }
+              />
+            )}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Структура КС2 по статусам</CardTitle>
+          </CardHeader>
+          <div className="px-3 pb-4 sm:px-5">
+            {loading ? (
+              <Skeleton className="h-[240px] w-full" />
+            ) : (
+              <Ks2Donut
+                summary={ks2}
+                onSelectStatus={(status) =>
+                  navigate(`/closings?kind=ks2&status=${encodeURIComponent(status)}`)
+                }
+              />
+            )}
           </div>
         </Card>
       </div>

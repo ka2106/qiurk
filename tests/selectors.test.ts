@@ -6,7 +6,6 @@ import {
   monthlyPayments,
   summarizeKs2Statuses,
   summarizeTableRows,
-  topCategories,
   uniqueValues,
   type ContractFilters,
 } from '../src/data/selectors';
@@ -223,14 +222,5 @@ describe('summarizeKs2Statuses', () => {
     const paid = summary.entries.find((entry) => entry.status === 'Оплачено');
     expect(paid?.count).toBe(2);
     expect(paid?.sum).toBe(30);
-  });
-});
-
-describe('topCategories', () => {
-  it('сортирует по сумме и учитывает только законтрактованные строки', () => {
-    expect(topCategories(rows, 'object', 5)).toEqual([
-      { name: 'Омск', value: 200, count: 1 },
-      { name: 'Минск', value: 100, count: 1 },
-    ]);
   });
 });

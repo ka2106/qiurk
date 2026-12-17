@@ -100,7 +100,7 @@ React + TypeScript, статическая выгрузка JSON, деплой �
   (кнопка возврата в карточку остаётся, если переход был из карточки).
 - Верхние компактные плитки (6 шт., с иконками):
   **Сумма** (сумма + шт.), **КС2** (сумма + шт.), **УПД** (сумма + шт.),
-  **КС2 оплачено** (сумма + шт.), **КС2 в работе** (сумма + шт.), **Ожидаем КС** (только количество).
+  **КС2 оплачено** (сумма + шт.), **КС2 в работе** (сумма + шт.), **Ожидаем КС** (сумма + шт.).
 - Фильтры:
   - поиск (пустой placeholder), **Период** (`Дата от`/`до`), **Стоимость** (`от`/`до`), переключатель **Все / КС2 / УПД**, «Сбросить»;
   - плитки-фильтры **«Объекты»** и **«Подрядчики»** с количеством уникальных; чипы всех активных фильтров;
@@ -119,7 +119,6 @@ React + TypeScript, статическая выгрузка JSON, деплой �
 
 ### Остальные разделы
 
-- **Статусы КС2** (`/ks2-statuses`) — распределение актов по статусам с долями по количеству/сумме.
 - **Аналитика** (`/analytics`) — динамика оплат по месяцам, структура КС2, топ объектов и подрядчиков.
   При включённом «СНГ» связанные данные подгружаются лениво и пересчитываются без городов СНГ.
 - Тёмная/светлая тема (`localStorage`), адаптивность, состояния загрузки/ошибок/пустых данных.
@@ -134,13 +133,15 @@ React + TypeScript, статическая выгрузка JSON, деплой �
 | UI | React 19 + TypeScript |
 | Стили | Tailwind CSS 4, собственные токены и примитивы |
 | Таблица | TanStack Table 9 + TanStack Virtual |
-| Попапы/чекбоксы/тултипы | Radix UI (`@radix-ui/react-popover`, `@radix-ui/react-checkbox`, `@radix-ui/react-tooltip`) |
+| Попапы/чекбоксы/тултипы/диалоги | Radix UI (`@radix-ui/react-popover`, `@radix-ui/react-checkbox`, `@radix-ui/react-tooltip`, `@radix-ui/react-dialog`) |
 | Календарь | `react-day-picker` (русская локаль) |
 | Роутинг | React Router 8 |
 | Графики | Recharts |
+| Экспорт Excel | ExcelJS (ленивая загрузка отдельным чанком) |
 | Иконки | Lucide React |
 | Шрифт | Inter Variable (self-hosted) |
-| Тесты | Vitest |
+| Тесты | Vitest + Testing Library (jsdom) |
+| Приватный доступ | Cloudflare Pages Functions (`functions/_middleware.js`), Cloudflare Access |
 
 ## Быстрый старт
 
@@ -237,23 +238,29 @@ npm run dev
 src/
   components/
     analytics/     графики Recharts и списки
+    closings/      ClosingsTable, closingsModel (типы/маппинг КС2/УПД)
     contracts/     KPI, фильтры, виртуализированная таблица, TableStats,
                    ContractDrawer, EntityDrawer, TableSettingsControls
-    layout/        AppShell, навигация, тема
-    ui/            примитивы: Button, Badge, Card, Controls, Drawer, Meter, StatCard
-                   (есть compact-вариант), Skeleton, DatePicker, MultiSelect,
-                   LinkifiedText, SortableTh, CollapsibleStatsSection, ProgressTiles,
-                   Tooltip и др.
+    entities/      EntityCard, EntitySummaryTable, TableSwitchTile
+    layout/        AppShell (разделы сверху, компактная навигация на mobile), тема
+    ui/            примитивы: Button, Badge, Card, Controls, Drawer (Radix Dialog),
+                   StatCard, MultiSelect, DatePicker, ExportActions, FilterChip,
+                   FilterField, MoneyTile, SegmentedControl, SortableTh,
+                   CollapsibleStatsSection, ProgressTiles, Tooltip и др.
   data/
-    source.ts      загрузка и нормализация JSON (включая contractUrl/linkUrl),
+    domain.mjs     общая доменная логика для браузера и Node-скриптов:
+                   buildSummary, классификация КС2, месяцы, назначения платежей
+    source.ts      загрузка/нормализация JSON, строгая проверка summary.json,
                    кэшированные загрузчики fetchKs2Cached/fetchUpdCached/fetchOplatyCached
     indices.ts     индексы Map<idA, rows[]> для drill-down
-    selectors.ts   чистые функции: фильтры, KPI, агрегаты, топы, агрегаты по объектам/подрядчикам
+    selectors.ts   чистые функции: фильтры, KPI, агрегаты по объектам/подрядчикам
   hooks/
     QiurkDataProvider.tsx  загрузка данных, ленивая догрузка related, excludeCis (СНГ)
     useContractsFilters.ts фильтры в URL (мульти-параметры через повторяющиеся query)
-    useTableSettings.ts    плотность/видимые колонки с persist в localStorage
+    useTableSettings.ts    плотность/видимые колонки (общий хук с опциями для разделов)
   lib/
+    excel.ts       ExcelJS-книги с форматированием/гиперссылками + PDF через печать
+    entityStats.ts расчёт % авансов по сущностям, ссылки на договоры
     cardUi.ts      сохранение UI-состояния карточек в sessionStorage
     returnCard.ts  цель возврата в карточку при переходе в таблицы
     cis.ts         список городов СНГ и фильтр
@@ -264,9 +271,10 @@ src/
     status.ts      группы статусов, подписи, тона
     format.ts      форматирование (неразрывный пробел перед ₽)
   pages/           ContractsPage, ClosingsPage, UnlinkedPaymentsPage, EntitiesPage,
-                   Ks2StatusesPage, AnalyticsPage
+                   AnalyticsPage (все страницы, кроме 404/error, лениво загружаются)
   types/           доменные типы
-tests/             юнит-тесты селекторов, статусов, summary, целостности данных
+functions/         Cloudflare Pages middleware: пароль-гейт + cookie-сессия
+tests/             юнит-тесты селекторов/domain/excel/статусов/summary/данных + UI-тесты (Testing Library)
 ```
 
 Принципы:
@@ -298,7 +306,6 @@ tests/             юнит-тесты селекторов, статусов, s
 | `/closings` | Закрытия: КС2 и УПД с фильтрами и статусами |
 | `/entities` | Карточки объектов и подрядчиков, сводные таблицы |
 | `/unlinked-payments` | Платежи вне реестра договоров: оплаты с `idA = null` |
-| `/ks2-statuses` | Статусы КС2 |
 | `/analytics` | Аналитика |
 
 Параметры URL для карточек: `contract` + `row`, `objectCard`, `contractorCard`.
@@ -311,33 +318,41 @@ tests/             юнит-тесты селекторов, статусов, s
 Все цвета, тени и радиусы — CSS-переменные в `src/index.css`, прокинутые в Tailwind через `@theme inline`.
 Тема переключается атрибутом `data-theme="light|dark"` на `<html>`, до первого рендера применяется inline-скрипт из `index.html`.
 Попапы, календарь и тултипы стилизованы под тему; неразрывный пробел перед `₽` предотвращает перенос валюты.
-Плитки в секциях карточек выровнены по высоте; для плотных верхних показателей используется `StatCard size="compact"`.
+Все верхние плитки разделов и плитки-фильтры используют единый стиль из `src/components/ui/tileStyles.ts`:
+одинаковые радиусы, отступы, иконки, типографика и выравнивание по высоте.
 
-## Деплой на GitHub Pages
+## Деплой, доступ и безопасность
 
-Workflow `.github/workflows/deploy.yml`: при пуше в `main` запускает `npm ci`, `validate:data`,
-`test`, `lint`, `build` и публикует `dist` на GitHub Pages. `VITE_BASE` вычисляется автоматически.
+- **CI:** `.github/workflows/ci.yml` — `validate:data`, `test`, `lint`, `build` на PR и feature-ветках.
+- **GitHub Pages:** `.github/workflows/deploy.yml` — проверки и публикация `dist` при пуше в `main`.
+- **Приватный доступ (рекомендуется):** Cloudflare Pages на вашем домене + репозиторий private.
+  В проекте готовы `functions/_middleware.js` (пароль-гейт на edge, cookie-сессия, ссылка-приглашение `?key=...`),
+  `public/_headers` (HSTS/CSP/security headers) и `public/_redirects` (SPA-фолбэк).
+  Альтернатива — Cloudflare Access (email OTP/SSO, MFA). Полная инструкция: `docs/access-setup.md`.
+- **Важно:** GitHub Pages не исполняет `functions/`; пока сайт на публичном GitHub Pages, JSON доступны напрямую.
+  Для приватности используйте Cloudflare Pages (или Cloudflare Access поверх домена) и private-репозиторий.
 
-Локальная ветка разработки: `feature/react-app`; деплой идёт с `main`.
+## Экспорт, мобильные и визуал
 
-### Доступ и безопасность
-
-Данные внутренние, поэтому сайт должен быть закрыт **Cloudflare Access**. Пошаговая инструкция —
-`docs/access-setup.md` (custom domain, DNS, Access policy, private repo, заголовки безопасности).
-Важно: публичный git-репозиторий отдаёт `public/data/*.json` через `raw.githubusercontent.com`,
-поэтому репозиторий нужно сделать private или вынести данные в приватное хранилище.
+- Экспорт доступен на страницах «Договоры», «Закрытия», «Платежи вне реестра», в сводной таблице
+  «Объекты/подрядчики» и в карточках договора/объекта/подрядчика. Кнопки **Excel** и **PDF** отдельные;
+  в диалоге каждой задаётся имя файла и включаются кликабельные ссылки.
+  XLSX: форматированная шапка, чередование строк, форматы сумм/дат, автофильтр, закреплённая строка,
+  ширины колонок по содержимому, скрытая сетка. PDF: горизонтальная A4-вёрстка с обложкой-шапкой,
+  повторяющейся шапкой таблиц, аккуратной типографикой и фирменными цветами.
+- Все страницы, плитки, фильтры, таблицы и карточки адаптированы под мобильные: разделы сверху,
+  компактная навигация и плитки в 2 колонки на телефонах, горизонтальный скролл широких таблиц,
+  полноэкранные выезжающие карточки.
+- Доступность: Radix Dialog с focus-trap в карточках, клавиатурное открытие строк, `aria-label` у поиска и дат,
+  семантические таблицы, `aria-sort`, `inert`/focus management.
 
 ## Что осталось / идеи на будущее
 
-- **Экспорт карточек и таблиц в Excel (XLSX) по кнопке**: при экспорте опционально уточнять, нужны ли
-  кликабельные ссылки в Excel, запрашивать имя скачиваемого файла и т.п. (в перспективе — также PDF).
-- **Перенос проекта на собственный домен** (домен уже есть): дать пользователям доступ к сайту по паролю/ссылке,
-  при этом исключить возможность извлечь структуру проекта, логику и принципы из него. Продумать архитектурные
-  меры (серверная/прокси-авторизация, отдача только необходимых данных, минимизация/защита клиентского кода;
-  помнить, что статический SPA-бандл и данные доступны клиенту, поэтому для реальной защиты логики/структуры
-  потребуется серверная часть).
+- **Настроить приватный хостинг на практике** (Cloudflare Pages + пароль/Access на вашем домене, private-репозиторий) —
+  код и инструкция готовы, остались шаги в Cloudflare/GitHub по вашему домену.
 - **Кликабельные ссылки УПД**: добавить экспорт `linkUrl`/`payment` для УПД в `upd.json` (из гиперссылок
   листа «УПД data»); фронт уже поддерживает отображение номеров УПД как ссылок.
+- Правило агрегации версий `idA` и сверка `paid` с оплатами (осознанно не менялись в этой итерации).
 - Сворачиваемые «Ещё фильтры», сохранённые представления фильтров.
 - Дополнительные поля/структура в карточках по мере уточнения требований.
 - Перенос/документирование экспортного скрипта из `gsheets-dump-tools` (без секретов) при необходимости.

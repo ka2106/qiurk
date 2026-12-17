@@ -1,86 +1,124 @@
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { useState } from 'react';
 import type { Ks2StatusSummary } from '../../data/selectors';
-import { formatMoney, formatMoneyCompact, formatNumber } from '../../lib/format';
+import { cn } from '../../lib/cn';
+import { formatMoneyCompact, formatNumber, formatPercent } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { EmptyState } from '../ui/Feedback';
-import { CHART_COLORS, tooltipStyle } from './chartTheme';
+import { Meter } from '../ui/Meter';
 
-export function Ks2Donut({ summary }: { summary: Ks2StatusSummary }) {
+type Ks2Metric = 'sum' | 'count';
+
+export function Ks2Donut({
+  summary,
+  onSelectStatus,
+}: {
+  summary: Ks2StatusSummary;
+  onSelectStatus?: (status: string) => void;
+}) {
+  const [metric, setMetric] = useState<Ks2Metric>(summary.totalSum > 0 ? 'sum' : 'count');
+
   if (summary.entries.length === 0) {
     return <EmptyState title="Нет актов КС2" description="Связанные акты не найдены." />;
   }
 
-  const hasSums = summary.totalSum > 0;
-  const data = summary.entries.map((entry) => ({
-    name: statusLabel(entry.status),
-    value: hasSums ? entry.sum : entry.count,
-    count: entry.count,
-    sum: entry.sum,
-  }));
+  const entries = [...summary.entries]
+    .map((entry) => ({
+      status: statusLabel(entry.status),
+      count: entry.count,
+      sum: entry.sum,
+    }))
+    .sort((a, b) =>
+      metric === 'sum'
+        ? b.sum - a.sum || b.count - a.count
+        : b.count - a.count || b.sum - a.sum,
+    );
+  const totalValue = metric === 'sum' ? summary.totalSum : summary.totalCount;
+  const valueOf = (entry: { count: number; sum: number }) =>
+    metric === 'sum' ? entry.sum : entry.count;
+  const max = Math.max(...entries.map(valueOf), 1);
 
   return (
     <div>
-      <div
-        className="relative h-[220px]"
-        role="img"
-        aria-label={`КС2 по статусам: ${summary.entries
-          .map((entry) => `${statusLabel(entry.status)} — ${entry.count} на ${formatMoney(entry.sum)}`)
-          .join('; ')}`}
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="value"
-              nameKey="name"
-              innerRadius={64}
-              outerRadius={94}
-              paddingAngle={2}
-              stroke="var(--c-surface)"
-              strokeWidth={2}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-muted tabular-nums">
+          {formatNumber(summary.totalCount)} актов · {formatMoneyCompact(summary.totalSum)}
+        </span>
+        <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
+          {(
+            [
+              { value: 'sum' as const, label: 'По сумме' },
+              { value: 'count' as const, label: 'По количеству' },
+            ]
+          ).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={metric === option.value}
+              onClick={() => setMetric(option.value)}
+              className={cn(
+                'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                metric === option.value
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-muted hover:bg-surface-2 hover:text-ink',
+              )}
             >
-              {data.map((entry, index) => (
-                <Cell key={entry.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip
-              contentStyle={tooltipStyle}
-              labelStyle={{ color: 'var(--c-muted)', fontSize: 11 }}
-              formatter={(value, name) => [
-                hasSums ? formatMoney(Number(value)) : formatNumber(Number(value)),
-                String(name),
-              ]}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
-            Сумма КС2
-          </span>
-          <span className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
-            {formatMoneyCompact(summary.totalSum)}
-          </span>
-          <span className="text-[11px] text-muted">{formatNumber(summary.totalCount)} актов</span>
+              {option.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <ul className="mt-2 max-h-[190px] space-y-1.5 overflow-y-auto pr-1">
-        {summary.entries.map((entry, index) => (
-          <li key={entry.status} className="flex items-center gap-2 text-[12px]">
-            <span
-              aria-hidden
-              className="size-2 shrink-0 rounded-full"
-              style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}
-            />
-            <span className="min-w-0 flex-1 truncate text-ink-soft" title={statusLabel(entry.status)}>
-              {statusLabel(entry.status)}
-            </span>
-            <span className="shrink-0 tabular-nums text-muted">{formatNumber(entry.count)}</span>
-            <span className="w-20 shrink-0 text-right tabular-nums text-muted">
-              {formatMoneyCompact(entry.sum)}
-            </span>
-          </li>
-        ))}
+      <ul className="grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
+        {entries.map((entry) => {
+          const value = valueOf(entry);
+          const share = totalValue > 0 ? (value / totalValue) * 100 : 0;
+          const content = (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <span
+                  className="min-w-0 truncate text-[12px] font-medium text-ink transition-colors group-hover:text-accent"
+                  title={entry.status}
+                >
+                  {entry.status}
+                </span>
+                <span className="shrink-0 text-[12px] font-semibold tabular-nums text-ink">
+                  {metric === 'sum'
+                    ? formatMoneyCompact(entry.sum)
+                    : `${formatNumber(entry.count)} шт.`}
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <Meter
+                  value={(Math.max(value, 0) / max) * 100}
+                  className="flex-1"
+                  barClassName="bg-accent"
+                />
+                <span className="w-24 shrink-0 text-right text-[10px] tabular-nums text-muted">
+                  {metric === 'sum'
+                    ? `${formatNumber(entry.count)} шт. · ${formatPercent(share)}`
+                    : `${formatMoneyCompact(entry.sum)} · ${formatPercent(share)}`}
+                </span>
+              </div>
+            </>
+          );
+
+          return (
+            <li key={entry.status}>
+              {onSelectStatus ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectStatus(entry.status)}
+                  title={`Открыть в «Закрытиях»: ${entry.status}`}
+                  className="group -mx-2 block w-[calc(100%+16px)] rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className="px-0 py-1.5">{content}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

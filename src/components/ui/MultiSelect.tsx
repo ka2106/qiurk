@@ -4,6 +4,15 @@ import * as Popover from '@radix-ui/react-popover';
 import { Check, ChevronDown, Search, X, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { controlClass } from './Controls';
+import {
+  tileContentClass,
+  tileHintClass,
+  tileIconClass,
+  tileInteractiveClass,
+  tileLabelClass,
+  tileLabelRowClass,
+  tileValueClass,
+} from './tileStyles';
 import { Tooltip } from './Tooltip';
 
 export interface MultiSelectTile {
@@ -79,30 +88,30 @@ export function MultiSelect({
                   : `${tile.label}: нажмите для выбора`
               }
               className={cn(
-                'group flex h-full w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface/85 px-3 py-2.5 text-left shadow-sm transition-all duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-card data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
-                selected.length > 0 ? 'border-accent/50 bg-accent-soft/30' : 'border-line/70',
+                tileInteractiveClass,
+                'data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
+                selected.length > 0
+                  ? 'border-accent/50 bg-accent-soft/30'
+                  : 'border-line bg-surface',
               )}
             >
               {TileIcon ? (
-                <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', tile.tone)}>
-                  <TileIcon size={15} />
+                <span className={cn(tileIconClass, tile.tone)}>
+                  <TileIcon size={14} className="sm:hidden" />
+                  <TileIcon size={16} className="hidden sm:block" />
                 </span>
               ) : null}
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-                    {tile.label}
-                  </span>
+              <span className={tileContentClass}>
+                <span className={tileLabelRowClass}>
+                  <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>{tile.label}</span>
                   {selected.length > 0 ? (
                     <span className="rounded-full bg-accent px-1.5 text-[9px] font-semibold leading-4 text-on-accent">
                       {selected.length}
                     </span>
                   ) : null}
                 </span>
-                <span className="mt-0.5 block truncate whitespace-nowrap text-[16px] font-semibold leading-tight tabular-nums text-ink">
-                  {tile.value}
-                </span>
-                <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted">
+                <span className={tileValueClass}>{tile.value}</span>
+                <span className={tileHintClass}>
                   {selected.length > 0
                     ? selected.length === 1
                       ? selected[0]
@@ -112,7 +121,7 @@ export function MultiSelect({
               </span>
               <ChevronDown
                 size={15}
-                className="shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
+                className="mt-0.5 shrink-0 text-muted transition-transform duration-200 group-data-[state=open]:rotate-180"
               />
             </button>
           </Popover.Trigger>
@@ -151,7 +160,7 @@ export function MultiSelect({
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          className="pop-in z-50 w-[var(--radix-popover-trigger-width)] min-w-[290px] rounded-2xl border border-line bg-surface p-2 shadow-pop outline-none"
+          className="pop-in z-50 w-[var(--radix-popover-trigger-width)] min-w-[min(290px,calc(100vw-24px))] rounded-2xl border border-line bg-surface p-2 shadow-pop outline-none"
         >
           <div className="relative">
             <Search

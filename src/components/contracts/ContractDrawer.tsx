@@ -2,16 +2,19 @@ import { useEffect, type ReactNode } from 'react';
 import { Banknote, ClipboardList, FileCheck2, FileText } from 'lucide-react';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { cn } from '../../lib/cn';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/format';
 import { extractLinks, stripLinks } from '../../lib/links';
 import { statusGroupOf, statusLabel, statusTone } from '../../lib/status';
+import { defaultExportName, type ExportSheet } from '../../lib/excel';
 import type { DogovorRow } from '../../types/qiurk';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
+import { ExportActions } from '../ui/ExportActions';
 import { ErrorNotice } from '../ui/Feedback';
 import { CollapsibleStatsSection } from '../ui/CollapsibleStatsSection';
 import { LinkifiedText } from '../ui/LinkifiedText';
+import { MoneyTile } from '../ui/MoneyTile';
 import { ProgressTiles } from '../ui/ProgressTiles';
 import { Tooltip } from '../ui/Tooltip';
 import { sortByState, useSortState } from '../../lib/sort';
@@ -40,20 +43,9 @@ function sortByDateAsc<T>(rows: T[], getDate: (row: T) => string): T[] {
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[120px_1fr] gap-3 py-1.5 sm:grid-cols-[150px_1fr]">
+    <div className="grid grid-cols-[92px_1fr] gap-2.5 py-1.5 sm:grid-cols-[150px_1fr] sm:gap-3">
       <dt className="text-[11px] uppercase tracking-[0.06em] text-muted">{label}</dt>
       <dd className="min-w-0 break-words text-[13px] text-ink">{children}</dd>
-    </div>
-  );
-}
-
-function MoneyTile({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="rounded-xl border border-line bg-surface-2/60 px-3 py-2.5">
-      <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">{label}</p>
-      <p className={cn('mt-1 whitespace-nowrap text-[16px] font-semibold tabular-nums', tone ?? 'text-ink')}>
-        {value}
-      </p>
     </div>
   );
 }
@@ -87,7 +79,8 @@ function DocumentTable({ rows, current }: { rows: DogovorRow[]; current: Dogovor
   });
 
   return (
-    <table className={tableClass}>
+    <div className="overflow-x-auto">
+    <table className={cn(tableClass, 'min-w-[560px]')}>
       <colgroup>
         <col />
         <col style={{ width: 96 }} />
@@ -131,6 +124,7 @@ function DocumentTable({ rows, current }: { rows: DogovorRow[]; current: Dogovor
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
@@ -258,6 +252,104 @@ export function ContractDrawer({
     if (open) void ensureRelated();
   }, [open, ensureRelated]);
 
+  const exportSheets = (): ExportSheet[] => {
+    if (!current) return [];
+    return [
+      {
+        name: 'Договор',
+        columns: [{ header: 'Показатель' }, { header: 'Значение' }],
+        rows: [
+          ['Договор', stripLinks(current.contract) || current.contract || '—'],
+          ['Объект', current.object || '—'],
+          ['Работа', current.work || '—'],
+          ['Подрядчик', current.contractor || '—'],
+          ['Дата', formatDate(current.date)],
+          ['Стоимость', formatMoney(current.cost)],
+          ['Оплачено', formatMoney(current.paid)],
+          ['Закрыто', loading ? '…' : formatMoney(closedSum)],
+          ['К закрытию', loading ? '…' : formatMoney(toClose)],
+          ['Оплачено от суммы', `${formatPercent(paidShare)}`],
+          ['Закрыто от оплат', loading ? '…' : `${formatPercent(closureShare)}`],
+          ['Статус', statusLabel(current.statusA)],
+          ['Статус работ', current.statusWork || '—'],
+        ],
+      },
+      {
+        name: 'Документы',
+        columns: [
+          { header: 'ID A', format: 'integer' },
+          { header: 'ID H', format: 'integer' },
+          { header: 'Договор' },
+          { header: 'Дата', format: 'date' },
+          { header: 'Стоимость', format: 'money' },
+          { header: 'Статус' },
+          { header: 'Статус работ' },
+        ],
+        rows: contractRows.map((row) => {
+          const rowUrl = row.contractUrl || extractLinks(row.contract)[0];
+          return [
+            row.idA,
+            row.idH,
+            { text: stripLinks(row.contract) || row.contract || '—', url: rowUrl || undefined },
+            row.date,
+            row.cost,
+            statusLabel(row.statusA),
+            row.statusWork,
+          ];
+        }),
+      },
+      {
+        name: 'Оплаты',
+        columns: [
+          { header: 'Дата', format: 'date' },
+          { header: 'Сумма', format: 'money' },
+          { header: 'Назначение' },
+          { header: 'Статус' },
+        ],
+        rows: oplatyRows.map((row) => [
+          row.date,
+          row.amount,
+          row.purpose,
+          row.status ? statusLabel(row.status) : '',
+        ]),
+      },
+      {
+        name: 'КС2',
+        columns: [
+          { header: 'Номер' },
+          { header: 'Дата', format: 'date' },
+          { header: 'Сумма', format: 'money' },
+          { header: 'Статус' },
+        ],
+        rows: ks2Rows.map((row) => {
+          const link = row.linkUrl || extractLinks(row.payment)[0];
+          return [
+            { text: row.ksNum || '—', url: link || undefined },
+            row.dateKs,
+            row.sumKs,
+            row.status ? statusLabel(row.status) : '',
+          ];
+        }),
+      },
+      {
+        name: 'УПД',
+        columns: [
+          { header: 'Номер' },
+          { header: 'Дата', format: 'date' },
+          { header: 'Сумма', format: 'money' },
+        ],
+        rows: updRows.map((row) => {
+          const link = row.linkUrl || extractLinks(row.payment)[0];
+          return [
+            { text: row.updNum || '—', url: link || undefined },
+            row.dateUpd,
+            row.sumUpd,
+          ];
+        }),
+      },
+    ];
+  };
+
   return (
     <Drawer
       open={open}
@@ -265,6 +357,15 @@ export function ContractDrawer({
       onBack={onBack}
       title={current ? stripLinks(current.contract) || 'Договор' : 'Договор'}
       subtitle={current ? current.object || 'Объект не указан' : undefined}
+      actions={
+        current ? (
+          <ExportActions
+            compact
+            defaultFileName={defaultExportName(`Договор_${current.idA}`)}
+            getSheets={exportSheets}
+          />
+        ) : undefined
+      }
     >
       {current ? (
         <div className="space-y-6">
@@ -299,7 +400,7 @@ export function ContractDrawer({
             <MoneyTile
               label="К закрытию"
               value={loading ? '…' : formatMoney(toClose)}
-              tone={!loading && toClose < 0 ? 'text-warning' : undefined}
+              tone={!loading && toClose < 0 ? 'text-danger' : undefined}
             />
           </div>
 
@@ -390,7 +491,8 @@ export function ContractDrawer({
             columns={oplatyColumns}
             persistKey={`${uiKey}:payments`}
           >
-            <table className={tableClass}>
+            <div className="overflow-x-auto">
+            <table className={cn(tableClass, 'min-w-[580px]')}>
               <colgroup>
                 <col style={{ width: 96 }} />
                 <col style={{ width: 132 }} />
@@ -429,6 +531,7 @@ export function ContractDrawer({
                 ))}
               </tbody>
             </table>
+            </div>
           </CollapsibleStatsSection>
 
           <CollapsibleStatsSection
@@ -440,7 +543,8 @@ export function ContractDrawer({
             empty={ks2Rows.length === 0}
             persistKey={`${uiKey}:ks2`}
           >
-            <table className={tableClass}>
+            <div className="overflow-x-auto">
+            <table className={cn(tableClass, 'min-w-[500px]')}>
               <colgroup>
                 <col style={{ width: '12%' }} />
                 <col style={{ width: '20%' }} />
@@ -508,6 +612,7 @@ export function ContractDrawer({
                 })}
               </tbody>
             </table>
+            </div>
           </CollapsibleStatsSection>
 
           <CollapsibleStatsSection
@@ -520,7 +625,8 @@ export function ContractDrawer({
             columns={2}
             persistKey={`${uiKey}:upd`}
           >
-            <table className={tableClass}>
+            <div className="overflow-x-auto">
+            <table className={cn(tableClass, 'min-w-[420px]')}>
               <colgroup>
                 <col style={{ width: '28%' }} />
                 <col style={{ width: '24%' }} />
@@ -576,6 +682,7 @@ export function ContractDrawer({
                 })}
               </tbody>
             </table>
+            </div>
           </CollapsibleStatsSection>
 
         </div>

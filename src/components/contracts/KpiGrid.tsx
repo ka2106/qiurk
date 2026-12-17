@@ -12,7 +12,7 @@ import { StatCard } from '../ui/StatCard';
 export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean }) {
   return (
     <section aria-label="Ключевые показатели" className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard
           label="Договоров"
           value={formatNumber(kpi.contractedUnique)}
@@ -56,6 +56,7 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           icon={CircleDollarSign}
           tone={kpi.remainder < 0 ? 'danger' : 'warning'}
           loading={loading}
+          className="col-span-2 sm:col-span-1"
         />
       </div>
 

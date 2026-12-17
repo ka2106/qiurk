@@ -94,6 +94,8 @@ export interface QiurkSummary {
   contracts: Record<string, ContractAggregate>;
   ks2Statuses: Ks2StatusAggregate[];
   monthly: Record<string, [number, number]>;
+  monthlyClosures: Record<string, [number, number]>;
+  paymentPurposes: Array<{ name: string; count: number; sum: number }>;
 }
 
 export interface RelatedData {

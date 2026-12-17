@@ -1,13 +1,14 @@
 import { formatMonth } from '../lib/format';
-import {
-  KS2_STATUS,
-  normalizeStatus,
-  statusGroupOf,
-  statusKey,
-  statusLabel,
-  type StatusGroup,
-} from '../lib/status';
+import { statusGroupOf, statusKey, statusLabel, type StatusGroup } from '../lib/status';
 import type { DogovorRow, OplataRow, QiurkSummary, RelatedData } from '../types/qiurk';
+import {
+  aggregatePaymentPurposes as aggregatePurposesShared,
+  classifyKs2Status,
+  groupPaymentPurposes as groupPurposesShared,
+  monthKey,
+  monthRange,
+  type PaymentPurposeEntry,
+} from './domain.mjs';
 
 export interface ContractFilters {
   search: string;
@@ -40,10 +41,6 @@ export interface StatusCounts {
   terminated: number;
   other: number;
 }
-
-const KS2_PAID = normalizeStatus(KS2_STATUS.paid);
-const KS2_AWAITING = normalizeStatus(KS2_STATUS.awaitingKs);
-const KS2_TERMINATION = normalizeStatus(KS2_STATUS.termination);
 
 const searchIndex = new WeakMap<DogovorRow, string>();
 
@@ -277,13 +274,13 @@ export function computeKpi(rows: DogovorRow[], related: RelatedData): KpiSummary
     const sum = row.sumKs ?? 0;
     ks2Sum += sum;
 
-    const status = normalizeStatus(row.status);
-    if (status === KS2_PAID) {
+    const bucket = classifyKs2Status(row.status);
+    if (bucket === 'paid') {
       ks2PaidCount++;
       ks2PaidSum += sum;
-    } else if (status === KS2_AWAITING) {
+    } else if (bucket === 'awaiting') {
       ks2Awaiting++;
-    } else if (status === KS2_TERMINATION) {
+    } else if (bucket === 'termination') {
       ks2Cancelled++;
     } else {
       ks2WorkCount++;
@@ -425,34 +422,6 @@ export function computeKpiFromSummary(rows: DogovorRow[], summary: QiurkSummary)
   };
 }
 
-export interface CategoryPoint {
-  name: string;
-  value: number;
-  count: number;
-}
-
-export function topCategories(
-  rows: DogovorRow[],
-  key: 'object' | 'contractor',
-  limit: number,
-  onlyContracted = true,
-): CategoryPoint[] {
-  const map = new Map<string, CategoryPoint>();
-
-  for (const row of rows) {
-    if (!isPricedContract(row)) continue;
-    if (onlyContracted && statusGroupOf(row.statusA) !== 'active') continue;
-
-    const name = row[key] || 'Без названия';
-    const point = map.get(name) ?? { name, value: 0, count: 0 };
-    point.value += row.cost ?? 0;
-    point.count++;
-    map.set(name, point);
-  }
-
-  return [...map.values()].sort((a, b) => b.value - a.value).slice(0, limit);
-}
-
 export interface EntitySummaryRow {
   name: string;
   contracts: number;
@@ -511,29 +480,79 @@ export interface MonthlyPoint {
   count: number;
 }
 
-function monthKey(value: string): string | null {
-  const match = /^(\d{4})-(\d{2})/.exec(value);
-  if (!match) return null;
-
-  const month = Number(match[2]);
-  return month >= 1 && month <= 12 ? `${match[1]}-${match[2]}` : null;
+export interface MonthlyClosurePoint {
+  key: string;
+  label: string;
+  ks2: number;
+  upd: number;
+  total: number;
 }
 
-function monthRange(start: string, end: string): string[] {
-  let [year, month] = start.split('-').map(Number);
-  const [endYear, endMonth] = end.split('-').map(Number);
-  const result: string[] = [];
+export function monthlyClosures(
+  activeIds: Set<number>,
+  ks2Rows: RelatedData['ks2'],
+  updRows: RelatedData['upd'],
+): MonthlyClosurePoint[] {
+  const buckets = new Map<string, { ks2: number; upd: number }>();
 
-  while ((year < endYear || (year === endYear && month <= endMonth)) && result.length < 180) {
-    result.push(`${year}-${String(month).padStart(2, '0')}`);
-    month++;
-    if (month > 12) {
-      month = 1;
-      year++;
-    }
+  for (const row of ks2Rows) {
+    if (!activeIds.has(row.idA)) continue;
+    const key = monthKey(row.dateKs);
+    if (!key) continue;
+    const bucket = buckets.get(key) ?? { ks2: 0, upd: 0 };
+    bucket.ks2 += row.sumKs ?? 0;
+    buckets.set(key, bucket);
+  }
+  for (const row of updRows) {
+    if (!activeIds.has(row.idA)) continue;
+    const key = monthKey(row.dateUpd);
+    if (!key) continue;
+    const bucket = buckets.get(key) ?? { ks2: 0, upd: 0 };
+    bucket.upd += row.sumUpd ?? 0;
+    buckets.set(key, bucket);
   }
 
-  return result;
+  if (buckets.size === 0) return [];
+  const keys = [...buckets.keys()].sort();
+  return monthRange(keys[0], keys[keys.length - 1]).map((key) => {
+    const bucket = buckets.get(key);
+    const ks2 = bucket?.ks2 ?? 0;
+    const upd = bucket?.upd ?? 0;
+    return { key, label: formatMonth(key), ks2, upd, total: ks2 + upd };
+  });
+}
+
+export function monthlyClosuresFromSummary(summary: QiurkSummary): MonthlyClosurePoint[] {
+  const closures = summary.monthlyClosures ?? {};
+  const keys = Object.keys(closures).sort();
+  if (keys.length === 0) return [];
+  return monthRange(keys[0], keys[keys.length - 1]).map((key) => {
+    const bucket = closures[key];
+    const ks2 = bucket?.[0] ?? 0;
+    const upd = bucket?.[1] ?? 0;
+    return { key, label: formatMonth(key), ks2, upd, total: ks2 + upd };
+  });
+}
+
+export type { PaymentPurposeEntry };
+
+export function aggregatePaymentPurposes(
+  activeIds: Set<number>,
+  rows: OplataRow[],
+): PaymentPurposeEntry[] {
+  return aggregatePurposesShared(activeIds, rows);
+}
+
+export function paymentPurposesFromSummary(summary: QiurkSummary): PaymentPurposeEntry[] {
+  return (summary.paymentPurposes ?? []).map((entry) => ({
+    name: entry.name,
+    count: entry.count,
+    sum: entry.sum,
+  }));
+}
+
+export function groupPaymentPurposes(entries: PaymentPurposeEntry[]): PaymentPurposeEntry[] {
+  return groupPurposesShared(entries);
 }
 
 export function monthlyPayments(activeIds: Set<number>, rows: OplataRow[]): MonthlyPoint[] {

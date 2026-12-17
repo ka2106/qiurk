@@ -5,7 +5,9 @@ import { Banknote, MapPin, RotateCcw, Search, Users, X } from 'lucide-react';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { TextInput } from '../components/ui/Controls';
+import { ExportActions } from '../components/ui/ExportActions';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { FilterChip } from '../components/ui/FilterChip';
 import { MultiSelect } from '../components/ui/MultiSelect';
 import { SortableTh } from '../components/ui/SortableTh';
 import { StatCard } from '../components/ui/StatCard';
@@ -15,7 +17,8 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { excludeCisObjects } from '../lib/cis';
 import { cn } from '../lib/cn';
-import { formatDate, formatMoney, formatNumber } from '../lib/format';
+import { defaultExportName } from '../lib/excel';
+import { formatDate, formatMoney, formatMoneyCompact, formatNumber } from '../lib/format';
 import { errorMessage, fetchOplatyCached } from '../data/source';
 import { useSortState, type SortState } from '../lib/sort';
 import { statusLabel, statusTone } from '../lib/status';
@@ -449,16 +452,44 @@ export function UnlinkedPaymentsPage() {
         title="Платежи вне реестра договоров"
         description="Платежи из реестра оплат по договорам, которые отсутствуют в реестре. Раздел содержит не относящиеся к стройке платежи 2025 года и допущенные ошибки по реквизитам договоров стройки."
         actions={
-          <Badge tone="accent" className="h-7 px-3 text-[12px]">
-            {formatNumber(filtered.length)} платежей
-          </Badge>
+          <>
+            <Badge tone="accent" className="h-7 px-3 text-[12px]">
+              {formatNumber(filtered.length)} платежей
+            </Badge>
+            <ExportActions
+              defaultFileName={defaultExportName('Платежи_вне_реестра')}
+              disabled={loading}
+              getSheets={() => [
+                {
+                  name: 'Платежи вне реестра',
+                  columns: [
+                    { header: 'Дата', format: 'date' },
+                    { header: 'Сумма', format: 'money' },
+                    { header: 'Назначение' },
+                    { header: 'Статус' },
+                    { header: 'Подрядчик' },
+                    { header: 'Объект' },
+                  ],
+                  rows: sorted.map((row) => [
+                    row.date,
+                    row.amount,
+                    row.purpose,
+                    row.status ? statusLabel(row.status) : '',
+                    row.contractor,
+                    row.object,
+                  ]),
+                },
+              ]}
+            />
+          </>
         }
       />
 
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-3">
         <StatCard
           label="Сумма"
-          value={formatMoney(stats.totalSum)}
+          value={formatMoneyCompact(stats.totalSum)}
+          valueTitle={formatMoney(stats.totalSum)}
           hint={loading ? '…' : `${formatNumber(filtered.length)} платежей`}
           icon={Banknote}
           tone="accent"
@@ -470,6 +501,7 @@ export function UnlinkedPaymentsPage() {
             label: 'Подрядчики',
             tone: 'bg-success-soft text-success',
             value: loading ? '…' : formatNumber(stats.contractors),
+            hint: 'нажмите для фильтра',
           }}
           options={contractorOptions}
           selected={selectedContractors}
@@ -483,6 +515,7 @@ export function UnlinkedPaymentsPage() {
             label: 'Объекты',
             tone: 'bg-info-soft text-info',
             value: loading ? '…' : formatNumber(stats.objects),
+            hint: 'нажмите для фильтра',
           }}
           options={objectOptions}
           selected={selectedObjects}
@@ -572,6 +605,7 @@ function CardContainer({
               </span>
               <TextInput
                 type="search"
+                aria-label="Поиск по платежам вне реестра"
                 icon={<Search size={16} />}
                 placeholder=""
                 value={search}
@@ -706,18 +740,4 @@ function FilterSelect({
   );
 }
 
-function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <Tooltip content={`Убрать фильтр: ${label}`}>
-      <button
-        type="button"
-        aria-label={`Убрать фильтр: ${label}`}
-        onClick={onRemove}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft/70 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/60"
-      >
-        <span className="max-w-[240px] truncate">{label}</span>
-        <X size={12} className="shrink-0 text-accent/70" />
-      </button>
-    </Tooltip>
-  );
-}
+
