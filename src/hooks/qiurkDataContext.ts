@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { QiurkIndices } from '../data/indices';
+import type { SnapshotInfo } from '../data/source';
 import type { DogovorRow, QiurkMeta, QiurkSummary, RelatedData } from '../types/qiurk';
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -18,6 +19,9 @@ export interface QiurkDataValue {
   relatedError: string | null;
   excludeCis: boolean;
   toggleExcludeCis: () => void;
+  snapshots: SnapshotInfo[];
+  selectedDate: string | null;
+  selectDate: (date: string) => void;
   reload: () => void;
   ensureRelated: () => Promise<void>;
 }

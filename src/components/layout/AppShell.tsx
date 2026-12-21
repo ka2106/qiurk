@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import {
+  ArrowLeftRight,
   Banknote,
   Building2,
   ChartNoAxesCombined,
@@ -29,6 +30,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { to: '/entities', label: 'Объекты/подрядчики', shortLabel: 'Объекты', icon: Building2 },
   { to: '/unlinked-payments', label: 'Платежи вне реестра', shortLabel: 'Платежи', icon: Banknote },
   { to: '/analytics', label: 'Аналитика', shortLabel: 'Аналитика', icon: ChartNoAxesCombined },
+  { to: '/compare', label: 'Сравнение', shortLabel: 'Сравнение', icon: ArrowLeftRight },
 ];
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
@@ -39,9 +41,9 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 }
 
 function DataStamp({ className }: { className?: string }) {
-  const { meta, summaryState } = useQiurkData();
+  const { meta, summaryState, snapshots, selectedDate, selectDate } = useQiurkData();
 
-  if (!meta?.today) return null;
+  if (!meta?.today && snapshots.length === 0) return null;
 
   const dotClass =
     summaryState === 'loading'
@@ -49,6 +51,9 @@ function DataStamp({ className }: { className?: string }) {
       : summaryState === 'error'
         ? 'bg-danger'
         : 'bg-success';
+
+  const dates = snapshots.map((item) => item.date);
+  const displayDate = selectedDate ?? meta?.today ?? '';
 
   return (
     <span
@@ -58,7 +63,32 @@ function DataStamp({ className }: { className?: string }) {
       )}
     >
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dotClass)} />
-      {summaryState === 'loading' ? 'Загрузка агрегатов…' : `Данные на ${formatDate(meta.today)}`}
+      {summaryState === 'loading' ? (
+        'Загрузка агрегатов…'
+      ) : dates.length > 0 ? (
+        <label className="inline-flex items-center gap-1.5">
+          <span>Данные от</span>
+          <select
+            aria-label="Дата данных"
+            value={displayDate}
+            onChange={(event) => {
+              if (event.target.value) selectDate(event.target.value);
+            }}
+            className="cursor-pointer bg-transparent text-[11px] font-medium text-ink outline-none"
+          >
+            {!displayDate || !dates.includes(displayDate) ? (
+              <option value={displayDate}>{displayDate ? formatDate(displayDate) : '—'}</option>
+            ) : null}
+            {[...dates].reverse().map((date) => (
+              <option key={date} value={date}>
+                {formatDate(date)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        `Данные на ${formatDate(meta?.today)}`
+      )}
     </span>
   );
 }

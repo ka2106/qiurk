@@ -33,7 +33,8 @@ import { loadCardUi, saveCardUi } from '../lib/cardUi';
 import { excludeCisObjects } from '../lib/cis';
 import { cn } from '../lib/cn';
 import { advanceShareByEntity, formatCostFilter } from '../lib/entityStats';
-import { defaultExportName } from '../lib/excel';
+import { formatExportContext } from '../lib/exportShared';
+import { defaultExportName, type ExportMeta, type ExportRequestOptions } from '../lib/excel';
 import { formatDate, formatNumber } from '../lib/format';
 import { buildReturnCardTarget } from '../lib/returnCard';
 import type { OplataRow } from '../types/qiurk';
@@ -170,6 +171,7 @@ export function EntitiesPage() {
   const {
     contracts,
     summary,
+    meta,
     contractsState,
     summaryState,
     summaryError,
@@ -419,6 +421,69 @@ export function EntitiesPage() {
     );
   }
 
+  const buildExportMeta = (options: ExportRequestOptions): ExportMeta => {
+    const isContractors = activeTable === 'contractors';
+    const title = isContractors ? 'Реестр подрядчиков' : 'Реестр объектов';
+    const note = excludeCis ? 'Города CIS исключены из выгрузки' : undefined;
+    const source =
+      options.scope === 'all'
+        ? isContractors
+          ? contractors
+          : objects
+        : isContractors
+          ? tableContractors
+          : tableObjects;
+    const contractsTotal = source.reduce((sum, row) => sum + row.contracts, 0);
+    const stats = [
+      {
+        label: isContractors ? 'Подрядчиков, шт.' : 'Объектов, шт.',
+        value: formatNumber(source.length),
+      },
+      { label: 'Договоров, шт.', value: formatNumber(contractsTotal) },
+    ];
+    const context = [
+      formatExportContext(
+        isContractors ? 'Подрядчики' : 'Объекты',
+        source.map((row) => row.name),
+      ),
+    ].filter((value): value is string => Boolean(value));
+    if (options.scope === 'all') {
+      return {
+        title,
+        subtitle: isContractors
+          ? 'Все подрядчики (без фильтров)'
+          : 'Все объекты (без фильтров)',
+        sourceDate: meta?.exportedAt,
+        note,
+        stats,
+        context,
+      };
+    }
+    const applied: string[] = [];
+    if (searchValue.trim()) applied.push(`Поиск: «${searchValue.trim()}»`);
+    if (dateFrom || dateTo) {
+      applied.push(
+        `Период: ${dateFrom ? formatDate(dateFrom) : '…'} — ${dateTo ? formatDate(dateTo) : '…'}`,
+      );
+    }
+    if (costMin.trim() || costMax.trim()) {
+      applied.push(
+        `Стоимость: ${costMin.trim() ? `от ${formatCostFilter(costMin)}` : ''}${
+          costMax.trim() ? ` до ${formatCostFilter(costMax)}` : ''
+        }`.trim(),
+      );
+    }
+    return {
+      title,
+      subtitle: 'Текущая выборка',
+      sourceDate: meta?.exportedAt,
+      filters: applied,
+      note,
+      stats,
+      context,
+    };
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
@@ -469,22 +534,77 @@ export function EntitiesPage() {
                       defaultFileName={defaultExportName(
                         activeTable === 'contractors' ? 'Подрядчики' : 'Объекты',
                       )}
-                      getSheets={() => {
-                        const rows = activeTable === 'contractors' ? tableContractors : tableObjects;
-                        const advance = activeTable === 'contractors' ? tableAdvanceContractors : tableAdvanceObjects;
+                      availableScopes={['filtered', 'all']}
+                      getMeta={buildExportMeta}
+                      getSheets={({ scope }) => {
+                        const isContractors = activeTable === 'contractors';
+                        const rows =
+                          scope === 'all'
+                            ? isContractors
+                              ? contractors
+                              : objects
+                            : isContractors
+                              ? tableContractors
+                              : tableObjects;
+                        const advance =
+                          scope === 'all'
+                            ? isContractors
+                              ? advanceShareContractors
+                              : advanceShareObjects
+                            : isContractors
+                              ? tableAdvanceContractors
+                              : tableAdvanceObjects;
                         return [
                           {
-                            name: activeTable === 'contractors' ? 'Подрядчики' : 'Объекты',
+                            name: isContractors ? 'Подрядчики' : 'Объекты',
+                            countLabel: isContractors ? 'Подрядчиков' : 'Объектов',
                             columns: [
-                              { header: activeTable === 'contractors' ? 'Подрядчик' : 'Объект' },
-                              { header: 'Договоров', format: 'integer' },
-                              { header: 'Сумма', format: 'money' },
-                              { header: 'Оплачено', format: 'money' },
-                              { header: '% оплат', format: 'percent' },
-                              { header: '% авансов', format: 'percent' },
-                              { header: 'Закрыто', format: 'money' },
-                              { header: '% закрытия', format: 'percent' },
-                              { header: 'К закрытию', format: 'money' },
+                              {
+                                header: isContractors ? 'Подрядчик' : 'Объект',
+                                frozen: true,
+                                defaultSelected: true,
+                                noWrap: true,
+                              },
+                              {
+                                header: 'Договоров',
+                                format: 'integer',
+                                defaultSelected: !hiddenColumns.has('contracts'),
+                              },
+                              {
+                                header: 'Сумма',
+                                format: 'money',
+                                defaultSelected: !hiddenColumns.has('cost'),
+                              },
+                              {
+                                header: 'Оплачено',
+                                format: 'money',
+                                defaultSelected: !hiddenColumns.has('paid'),
+                              },
+                              {
+                                header: '% оплат',
+                                format: 'percent',
+                                defaultSelected: !hiddenColumns.has('paidShare'),
+                              },
+                              {
+                                header: '% авансов',
+                                format: 'percent',
+                                defaultSelected: !hiddenColumns.has('advanceShare'),
+                              },
+                              {
+                                header: 'Закрыто',
+                                format: 'money',
+                                defaultSelected: !hiddenColumns.has('closedSum'),
+                              },
+                              {
+                                header: '% закрытия',
+                                format: 'percent',
+                                defaultSelected: !hiddenColumns.has('closureShare'),
+                              },
+                              {
+                                header: 'К закрытию',
+                                format: 'money',
+                                defaultSelected: !hiddenColumns.has('remainder'),
+                              },
                             ],
                             rows: rows.map((row) => [
                               row.name,

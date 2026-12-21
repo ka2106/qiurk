@@ -20,6 +20,7 @@
     "pretest:watch": "npm run build:summary",
     "validate:data": "node scripts/validate-data.mjs",
     "report:data": "node scripts/validate-data.mjs --report",
+    "snapshot:data": "node scripts/snapshot-data.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "@tanstack/react-virtual": "^3.14.32",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.88.0",
+    "pdfmake": "^0.3.16",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",

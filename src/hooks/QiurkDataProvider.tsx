@@ -5,8 +5,10 @@ import {
   errorMessage,
   fetchContracts,
   fetchMeta,
+  fetchSnapshotIndex,
   fetchSummary,
   loadRelatedData,
+  type SnapshotInfo,
 } from '../data/source';
 import { buildIndices } from '../data/indices';
 import type { DogovorRow, QiurkMeta, QiurkSummary, RelatedData } from '../types/qiurk';
@@ -24,6 +26,14 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [relatedError, setRelatedError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [snapshots, setSnapshots] = useState<SnapshotInfo[] | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem('qiurk.snapshotDate');
+    } catch {
+      return null;
+    }
+  });
   const [excludeCis, setExcludeCis] = useState(() => {
     try {
       return window.localStorage.getItem('qiurk.excludeCis') === '1';
@@ -50,6 +60,30 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    fetchSnapshotIndex(controller.signal)
+      .then((list) => {
+        if (!active || controller.signal.aborted) return;
+        setSnapshots(list);
+        setSelectedDate((previous) => {
+          const dates = list.map((item) => item.date);
+          if (dates.length === 0) return null;
+          if (previous && dates.includes(previous)) return previous;
+          return dates[dates.length - 1];
+        });
+      })
+      .catch(() => {
+        if (active && !controller.signal.aborted) setSnapshots([]);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [reloadToken]);
+
+  useEffect(() => {
+    if (snapshots === null) return;
+    const controller = new AbortController();
+    let active = true;
 
     relatedAbortRef.current?.abort();
     relatedAbortRef.current = null;
@@ -68,9 +102,9 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       setRelatedError(null);
 
       const [contractsResult, metaResult, summaryResult] = await Promise.allSettled([
-        fetchContracts(controller.signal),
-        fetchMeta(controller.signal),
-        fetchSummary(controller.signal),
+        fetchContracts(controller.signal, selectedDate),
+        fetchMeta(controller.signal, selectedDate),
+        fetchSummary(controller.signal, selectedDate),
       ]);
       if (!active || controller.signal.aborted) return;
 
@@ -105,7 +139,16 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       controller.abort();
       relatedAbortRef.current?.abort();
     };
-  }, [reloadToken]);
+  }, [selectedDate, snapshots]);
+
+  const selectDate = useCallback((date: string) => {
+    setSelectedDate(date);
+    try {
+      window.localStorage.setItem('qiurk.snapshotDate', date);
+    } catch {
+      // localStorage может быть недоступен
+    }
+  }, []);
 
   const ensureRelated = useCallback(async () => {
     if (relatedStateRef.current === 'ready' || relatedStateRef.current === 'loading') return;
@@ -117,7 +160,7 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
     setRelatedError(null);
 
     try {
-      const result = await loadRelatedData(controller.signal);
+      const result = await loadRelatedData(controller.signal, selectedDate);
       if (controller.signal.aborted) return;
 
       setRelated(result.data);
@@ -135,7 +178,7 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       relatedStateRef.current = 'error';
       setRelatedState('error');
     }
-  }, []);
+  }, [selectedDate]);
 
   const indices = useMemo(() => buildIndices(contracts, related), [contracts, related]);
   const reload = useCallback(() => setReloadToken((value) => value + 1), []);
@@ -155,6 +198,9 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       relatedError,
       excludeCis,
       toggleExcludeCis,
+      snapshots: snapshots ?? [],
+      selectedDate,
+      selectDate,
       reload,
       ensureRelated,
     }),
@@ -172,6 +218,9 @@ export function QiurkDataProvider({ children }: { children: ReactNode }) {
       relatedError,
       excludeCis,
       toggleExcludeCis,
+      snapshots,
+      selectedDate,
+      selectDate,
       reload,
       ensureRelated,
     ],

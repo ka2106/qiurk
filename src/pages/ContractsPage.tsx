@@ -28,9 +28,13 @@ import { useQiurkData } from '../hooks/useQiurkData';
 import { useTableSettings } from '../hooks/useTableSettings';
 import { excludeCisObjects } from '../lib/cis';
 import { cn } from '../lib/cn';
-import { defaultExportName } from '../lib/excel';
+import { formatCostFilter } from '../lib/entityStats';
+import { collectExportContext } from '../lib/exportShared';
+import { defaultExportName, type ExportMeta, type ExportRequestOptions } from '../lib/excel';
+import { formatDate, formatNumber } from '../lib/format';
 import { extractLinks, stripLinks } from '../lib/links';
 import { buildReturnCardTarget, type ReturnCardTarget } from '../lib/returnCard';
+import { STATUS_FILTER_LABELS } from '../lib/status';
 
 function parseId(value: string | null): number | null {
   if (!value) return null;
@@ -77,6 +81,7 @@ export function ContractsPage() {
   const {
     contracts,
     summary,
+    meta,
     contractsState,
     summaryState,
     summaryError,
@@ -357,6 +362,55 @@ export function ContractsPage() {
         ? buildReturnCardTarget('contractor', contractors[0])
         : null);
 
+  const buildExportMeta = (options: ExportRequestOptions): ExportMeta => {
+    const note = excludeCis ? 'Города CIS исключены из выгрузки' : undefined;
+    const source = options.scope === 'all' ? baseContracts : filtered;
+    const summary = summarizeTableRows(source);
+    const stats = [
+      { label: 'Договоров, шт.', value: formatNumber(summary.contracts) },
+      { label: 'Подрядчиков, шт.', value: formatNumber(summary.contractors) },
+      { label: 'Объектов, шт.', value: formatNumber(summary.objects) },
+    ];
+    const context = collectExportContext(source);
+    if (options.scope === 'all') {
+      return {
+        title: 'Реестр договоров',
+        subtitle: 'Все договоры (без фильтров)',
+        sourceDate: meta?.exportedAt,
+        note,
+        stats,
+        context,
+      };
+    }
+    const applied: string[] = [];
+    if (searchTerm.trim()) applied.push(`Поиск: «${searchTerm.trim()}»`);
+    if (objects.length > 0) applied.push(`Объект: ${objects.join(', ')}`);
+    if (contractors.length > 0) applied.push(`Подрядчик: ${contractors.join(', ')}`);
+    if (works.length > 0) applied.push(`Вид работ: ${works.join(', ')}`);
+    if (status !== 'all') applied.push(`Статус: ${STATUS_FILTER_LABELS[status]}`);
+    if (dateFrom || dateTo) {
+      applied.push(
+        `Период: ${dateFrom ? formatDate(dateFrom) : '…'} — ${dateTo ? formatDate(dateTo) : '…'}`,
+      );
+    }
+    if (costFrom.trim() || costTo.trim()) {
+      applied.push(
+        `Стоимость: ${costFrom.trim() ? `от ${formatCostFilter(costFrom)}` : ''}${
+          costTo.trim() ? ` до ${formatCostFilter(costTo)}` : ''
+        }`.trim(),
+      );
+    }
+    return {
+      title: 'Реестр договоров',
+      subtitle: 'Текущая выборка',
+      sourceDate: meta?.exportedAt,
+      filters: applied,
+      note,
+      stats,
+      context,
+    };
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -379,42 +433,64 @@ export function ContractsPage() {
             ) : null}
             <ExportActions
               defaultFileName={defaultExportName('Договоры')}
-              getSheets={() => [
-                {
-                  name: 'Договоры',
-                  columns: [
-                    { header: 'ID A', format: 'integer' },
-                    { header: 'Объект' },
-                    { header: 'Работа' },
-                    { header: 'Подрядчик' },
-                    { header: 'Договор' },
-                    { header: 'Дата', format: 'date' },
-                    { header: 'Стоимость', format: 'money' },
-                    { header: 'Оплачено', format: 'money' },
-                    { header: 'Закрыто', format: 'money' },
-                    { header: 'К закрытию', format: 'money' },
-                    { header: 'Статус' },
-                  ],
-                  rows: filtered.map((row) => {
-                    const closed = closedByIdA.get(row.idA) ?? 0;
-                    const url = row.contractUrl || extractLinks(row.contract)[0];
-                    const contractLabel = stripLinks(row.contract) || row.contract || (url ? 'Договор' : '');
-                    return [
-                      row.idA,
-                      row.object,
-                      row.work,
-                      row.contractor,
-                      { text: contractLabel, url },
-                      row.date,
-                      row.cost,
-                      row.paid,
-                      closed,
-                      (row.paid ?? 0) - closed,
-                      row.statusA,
-                    ];
-                  }),
-                },
-              ]}
+              availableScopes={['filtered', 'all']}
+              getMeta={buildExportMeta}
+              getSheets={({ scope, format }) => {
+                const source = scope === 'all' ? baseContracts : filtered;
+                const withStatus = format !== 'xlsx';
+                const visible = (id: string) => !tableSettings.hiddenColumns.has(id);
+                return [
+                  {
+                    name: 'Договоры',
+                    countLabel: 'Договоров',
+                    columns: [
+                      {
+                        header: 'ID A',
+                        format: 'integer',
+                        total: false,
+                        defaultSelected: visible('idA'),
+                      },
+                      { header: 'Объект', defaultSelected: visible('object'), noWrap: true },
+                      { header: 'Работа', defaultSelected: visible('work') },
+                      { header: 'Подрядчик', defaultSelected: visible('contractor') },
+                      { header: 'Договор', defaultSelected: visible('contract') },
+                      { header: 'Дата', format: 'date', defaultSelected: visible('date') },
+                      { header: 'Стоимость', format: 'money', defaultSelected: visible('cost') },
+                      { header: 'Оплачено', format: 'money', defaultSelected: visible('paid') },
+                      { header: 'Закрыто', format: 'money', defaultSelected: visible('closed') },
+                      { header: 'К закрытию', format: 'money', defaultSelected: visible('toClose') },
+                      ...(withStatus
+                        ? [
+                            {
+                              header: 'Статус',
+                              format: 'status' as const,
+                              defaultSelected: false,
+                            },
+                          ]
+                        : []),
+                    ],
+                    rows: source.map((row) => {
+                      const closed = closedByIdA.get(row.idA) ?? 0;
+                      const url = row.contractUrl || extractLinks(row.contract)[0];
+                      const contractLabel =
+                        stripLinks(row.contract) || row.contract || (url ? 'Договор' : '');
+                      return [
+                        row.idA,
+                        row.object,
+                        row.work,
+                        row.contractor,
+                        { text: contractLabel, url },
+                        row.date,
+                        row.cost,
+                        row.paid,
+                        closed,
+                        (row.paid ?? 0) - closed,
+                        ...(withStatus ? [row.statusA] : []),
+                      ];
+                    }),
+                  },
+                ];
+              }}
             />
           </>
         }

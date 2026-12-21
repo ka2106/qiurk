@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "snapshots": [
+    {
+      "date": "2026-12-01",
+      "exportedAt": "2026-12-01T12:45:50.154Z",
+      "counts": {
+        "dogovory.json": 13231,
+        "ks2.json": 7200,
+        "upd.json": 7407,
+        "go.json": 6184,
+        "oplaty.json": 20567
+      }
+    },
+    {
+      "date": "2026-12-15",
+      "exportedAt": "2026-12-15T11:06:17.716Z",
+      "counts": {
+        "dogovory.json": 13231,
+        "ks2.json": 7510,
+        "upd.json": 9068,
+        "oplaty.json": 23531
+      }
+    },
+    {
+      "date": "2026-12-16",
+      "exportedAt": "2026-12-16T11:54:51.459Z",
+      "counts": {
+        "dogovory.json": 13231,
+        "ks2.json": 7541,
+        "upd.json": 9206,
+        "oplaty.json": 23606
+      }
+    },
+    {
+      "date": "2026-12-21",
+      "exportedAt": "2026-12-21T15:40:42.109Z",
+      "counts": {
+        "dogovory.json": 13229,
+        "ks2.json": 7625,
+        "upd.json": 9337,
+        "oplaty.json": 23754
+      }
+    }
+  ]
+}

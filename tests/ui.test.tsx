@@ -42,11 +42,118 @@ describe('ui components', () => {
     expect(await screen.findByText('Экспорт в Excel')).toBeInTheDocument();
     expect(screen.getByLabelText('Имя файла')).toHaveValue('Договоры_2026-12-17');
     expect(screen.getByLabelText(/Кликабельные ссылки/)).toBeChecked();
+    expect(screen.getByLabelText(/Статистика \(количество\)/)).toBeChecked();
+    expect(screen.getByLabelText(/Строка итогов/)).toBeChecked();
     expect(screen.getByRole('button', { name: /Скачать Excel/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть окно экспорта' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Экспорт в PDF' }));
-    expect(await screen.findByText(/Горизонтальная A4-печать/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Открыть PDF/ })).toBeInTheDocument();
+    expect(await screen.findByText(/Печатный PDF на pdfmake/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Титульный блок и сводка/)).toBeChecked();
+    expect(screen.getByLabelText(/Водяной знак/)).toBeChecked();
+    expect(screen.getByRole('button', { name: /Сформировать PDF/ })).toBeInTheDocument();
+  });
+
+  it('ExportActions по умолчанию отмечает колонки, видимые в таблице', async () => {
+    renderWithProviders(
+      <ExportActions
+        defaultFileName="Тест"
+        getSheets={() => [
+          {
+            name: 'Лист',
+            columns: [
+              { header: 'Видимая' },
+              { header: 'Скрытая', defaultSelected: false },
+            ],
+            rows: [['А', 'Б']],
+          },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Экспорт в Excel' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Колонки/ }));
+    const visibleCheckbox = screen.getByRole('checkbox', { name: 'Видимая' });
+    const hiddenCheckbox = screen.getByRole('checkbox', { name: 'Скрытая' });
+    expect(visibleCheckbox).toBeChecked();
+    expect(hiddenCheckbox).not.toBeChecked();
+
+    fireEvent.click(hiddenCheckbox);
+    expect(hiddenCheckbox).toBeChecked();
+  });
+
+  it('ExportActions позволяет выбирать разделы и скрывает колонки выключенных разделов', async () => {
+    const getSheets = vi.fn(() => [
+      {
+        name: 'Статистика',
+        columns: [],
+        rows: [],
+        tiles: [{ label: 'Договоров, шт.', value: '2' }],
+      },
+      {
+        name: 'Договоры',
+        columns: [{ header: 'Объект' }, { header: 'Сумма', format: 'money' as const }],
+        rows: [['Омск', 100]],
+      },
+      {
+        name: 'УПД',
+        columns: [{ header: 'Номер' }],
+        rows: [['1']],
+        defaultSelected: false,
+      },
+    ]);
+    renderWithProviders(
+      <ExportActions defaultFileName="Карточка" getSheets={getSheets} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Экспорт в Excel' }));
+    expect(await screen.findByText('Разделы')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Статистика' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Договоры' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'УПД' })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /Колонки/ }));
+    expect(screen.getByRole('checkbox', { name: 'Объект' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Номер' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'УПД' }));
+    expect(screen.getByRole('checkbox', { name: 'Номер' })).toBeInTheDocument();
+  });
+
+  it('ExportActions передаёт объём выгрузки и позволяет выбирать колонки', async () => {
+    const getSheets = vi.fn(() => [
+      {
+        name: 'Лист',
+        columns: [{ header: 'Объект' }, { header: 'Сумма', format: 'money' as const }],
+        rows: [['Омск', 100]],
+      },
+    ]);
+    renderWithProviders(
+      <ExportActions
+        defaultFileName="Тест"
+        getSheets={getSheets}
+        availableScopes={['filtered', 'all']}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Экспорт в Excel' }));
+    expect(await screen.findByText('Объём данных')).toBeInTheDocument();
+    expect(getSheets).toHaveBeenCalledWith({
+      includeLinks: true,
+      scope: 'filtered',
+      format: 'xlsx',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Все данные' }));
+    expect(getSheets).toHaveBeenCalledWith({
+      includeLinks: true,
+      scope: 'all',
+      format: 'xlsx',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Колонки/ }));
+    expect(screen.getByRole('checkbox', { name: 'Объект' })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Объект' }));
+    expect(screen.getByRole('checkbox', { name: 'Объект' })).not.toBeChecked();
   });
 });

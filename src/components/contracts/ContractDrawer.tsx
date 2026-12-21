@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Banknote, ClipboardList, FileCheck2, FileText } from 'lucide-react';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { cn } from '../../lib/cn';
@@ -6,6 +6,7 @@ import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/
 import { extractLinks, stripLinks } from '../../lib/links';
 import { statusGroupOf, statusLabel, statusTone } from '../../lib/status';
 import { defaultExportName, type ExportSheet } from '../../lib/excel';
+import { collectExportContext, type ExportMeta, type ExportStat } from '../../lib/exportShared';
 import type { DogovorRow } from '../../types/qiurk';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -18,7 +19,14 @@ import { MoneyTile } from '../ui/MoneyTile';
 import { ProgressTiles } from '../ui/ProgressTiles';
 import { Tooltip } from '../ui/Tooltip';
 import { sortByState, useSortState } from '../../lib/sort';
-import { buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
+import { buildClosingTiles, buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
+import { buildContractCardMetrics } from '../../lib/cardSnapshotMetrics';
+import {
+  CardSnapshotComparison,
+  CardSnapshotProvider,
+  CardSnapshotToolbar,
+} from './CardSnapshotScope';
+import { useCardSnapshot } from './cardSnapshotContext';
 import { SortableTh } from '../ui/SortableTh';
 
 const tableClass = 'w-full table-fixed border-separate border-spacing-0 text-[12px]';
@@ -137,7 +145,15 @@ export interface ContractDrawerProps {
   onOpenContractor?: (value: string) => void;
 }
 
-export function ContractDrawer({
+export function ContractDrawer(props: ContractDrawerProps) {
+  return (
+    <CardSnapshotProvider>
+      <ContractDrawerContent {...props} />
+    </CardSnapshotProvider>
+  );
+}
+
+function ContractDrawerContent({
   idA,
   idH,
   onClose,
@@ -145,7 +161,8 @@ export function ContractDrawer({
   onOpenObject,
   onOpenContractor,
 }: ContractDrawerProps) {
-  const { indices, relatedState, relatedError, ensureRelated } = useQiurkData();
+  const { indices, meta, relatedState, relatedError, ensureRelated } = useQiurkData();
+  const cardSnapshot = useCardSnapshot();
 
   const contractRows = sortByDateAsc(
     idA !== null ? (indices.dogovory.get(idA) ?? []) : [],
@@ -219,6 +236,13 @@ export function ContractDrawer({
 
   const oplatyStats = buildPaymentSummaryStats(oplatyRows, oplatySum, current?.cost ?? 0);
   const oplatyColumns = 4;
+  const paymentTiles: ExportStat[] = [
+    { label: 'Оплачено', value: formatMoney(oplatySum) },
+    { label: 'Платежей, шт.', value: formatNumber(oplatyRows.length) },
+    ...oplatyStats
+      .filter((stat) => stat.label !== 'Платежи')
+      .map((stat) => ({ label: stat.label, value: stat.value, hint: stat.hint })),
+  ];
 
   const ks2Sort = useSortState<'num' | 'date' | 'sum' | 'status'>('date', false);
   const updSort = useSortState<'num' | 'date' | 'sum'>('date', false);
@@ -248,9 +272,54 @@ export function ContractDrawer({
   const paidShare = costValue > 0 ? (paidValue / costValue) * 100 : 0;
   const closureShare = paidValue > 0 ? (closedSum / paidValue) * 100 : 0;
 
+  const snapshotComparison = useMemo(() => {
+    if (
+      idA === null ||
+      !cardSnapshot.compareDate ||
+      !cardSnapshot.activeDataset ||
+      !cardSnapshot.compareDataset
+    ) {
+      return null;
+    }
+    return {
+      base: buildContractCardMetrics(cardSnapshot.activeDataset, idA, idH),
+      compare: buildContractCardMetrics(cardSnapshot.compareDataset, idA, idH),
+      baseDate: cardSnapshot.activeDataset.date,
+      compareDate: cardSnapshot.compareDataset.date,
+    };
+  }, [
+    idA,
+    idH,
+    cardSnapshot.compareDate,
+    cardSnapshot.activeDataset,
+    cardSnapshot.compareDataset,
+  ]);
+
   useEffect(() => {
     if (open) void ensureRelated();
   }, [open, ensureRelated]);
+
+  if (idA !== null && !current) {
+    return (
+      <Drawer open onClose={onClose} onBack={onBack} title="Договор">
+        <CardSnapshotToolbar />
+        <ErrorNotice
+          title="Договор не найден в выбранной дате"
+          description="Выберите другую дату значений карточки."
+        />
+      </Drawer>
+    );
+  }
+
+  const exportMeta = (): ExportMeta => {
+    if (!current) return {};
+    return {
+      title: `Договор ${current.idA}`,
+      subtitle: [current.object, current.work].filter(Boolean).join(' · ') || undefined,
+      sourceDate: meta?.exportedAt,
+      context: collectExportContext([current]),
+    };
+  };
 
   const exportSheets = (): ExportSheet[] => {
     if (!current) return [];
@@ -258,6 +327,18 @@ export function ContractDrawer({
       {
         name: 'Договор',
         columns: [{ header: 'Показатель' }, { header: 'Значение' }],
+        countLabel: 'Показателей',
+        stats: [
+          { label: 'Стоимость', value: formatMoney(current.cost) },
+          { label: 'Оплачено', value: formatMoney(current.paid) },
+          { label: 'Закрыто', value: loading ? '…' : formatMoney(closedSum) },
+          { label: 'К закрытию', value: loading ? '…' : formatMoney(toClose) },
+          { label: 'Оплачено от суммы', value: formatPercent(paidShare) },
+          {
+            label: 'Закрыто от оплат',
+            value: loading ? '…' : formatPercent(closureShare),
+          },
+        ],
         rows: [
           ['Договор', stripLinks(current.contract) || current.contract || '—'],
           ['Объект', current.object || '—'],
@@ -276,13 +357,14 @@ export function ContractDrawer({
       },
       {
         name: 'Документы',
+        countLabel: 'Документов',
         columns: [
-          { header: 'ID A', format: 'integer' },
-          { header: 'ID H', format: 'integer' },
+          { header: 'ID A', format: 'integer', total: false },
+          { header: 'ID H', format: 'integer', total: false },
           { header: 'Договор' },
           { header: 'Дата', format: 'date' },
           { header: 'Стоимость', format: 'money' },
-          { header: 'Статус' },
+          { header: 'Статус', format: 'status' },
           { header: 'Статус работ' },
         ],
         rows: contractRows.map((row) => {
@@ -300,30 +382,33 @@ export function ContractDrawer({
       },
       {
         name: 'Оплаты',
+        countLabel: 'Оплат',
+        stats: paymentTiles,
         columns: [
           { header: 'Дата', format: 'date' },
           { header: 'Сумма', format: 'money' },
           { header: 'Назначение' },
-          { header: 'Статус' },
         ],
-        rows: oplatyRows.map((row) => [
-          row.date,
-          row.amount,
-          row.purpose,
-          row.status ? statusLabel(row.status) : '',
-        ]),
+        rows: oplatyRows.map((row) => [row.date, row.amount, row.purpose]),
       },
       {
         name: 'КС2',
+        countLabel: 'КС2',
+        stats: buildClosingTiles(
+          ks2Rows.map((row) => ({ status: row.status, amount: row.sumKs })),
+          'КС2',
+        ),
         columns: [
+          { header: 'Дата договора', format: 'date' },
           { header: 'Номер' },
           { header: 'Дата', format: 'date' },
           { header: 'Сумма', format: 'money' },
-          { header: 'Статус' },
+          { header: 'Статус', format: 'status' },
         ],
         rows: ks2Rows.map((row) => {
-          const link = row.linkUrl || extractLinks(row.payment)[0];
+          const link = row.linkUrl || extractLinks(row.payment)[0] || '';
           return [
+            row.dateBase || current.date || '',
             { text: row.ksNum || '—', url: link || undefined },
             row.dateKs,
             row.sumKs,
@@ -333,14 +418,30 @@ export function ContractDrawer({
       },
       {
         name: 'УПД',
+        countLabel: 'УПД',
+        stats: [
+          { label: 'УПД, шт.', value: formatNumber(updRows.length) },
+          { label: 'Сумма УПД', value: formatMoney(updSum) },
+        ],
         columns: [
+          { header: 'Вид работ' },
+          { header: 'Подрядчик' },
+          { header: 'Дата договора', format: 'date' },
           { header: 'Номер' },
           { header: 'Дата', format: 'date' },
           { header: 'Сумма', format: 'money' },
         ],
         rows: updRows.map((row) => {
-          const link = row.linkUrl || extractLinks(row.payment)[0];
+          const link =
+            row.linkUrl ||
+            extractLinks(row.payment)[0] ||
+            extractLinks(row.contract)[0] ||
+            current.contractUrl ||
+            '';
           return [
+            row.work || current.work || '',
+            row.contractor || current.contractor || '',
+            row.dateBase || current.date || '',
             { text: row.updNum || '—', url: link || undefined },
             row.dateUpd,
             row.sumUpd,
@@ -363,12 +464,22 @@ export function ContractDrawer({
             compact
             defaultFileName={defaultExportName(`Договор_${current.idA}`)}
             getSheets={exportSheets}
+            getMeta={exportMeta}
           />
         ) : undefined
       }
     >
       {current ? (
         <div className="space-y-6">
+          <CardSnapshotToolbar />
+          {snapshotComparison ? (
+            <CardSnapshotComparison
+              baseMetrics={snapshotComparison.base}
+              compareMetrics={snapshotComparison.compare}
+              baseDate={snapshotComparison.baseDate}
+              compareDate={snapshotComparison.compareDate}
+            />
+          ) : null}
           {relatedState === 'error' ? (
             <ErrorNotice
               title="Связанные данные недоступны"
@@ -492,12 +603,11 @@ export function ContractDrawer({
             persistKey={`${uiKey}:payments`}
           >
             <div className="overflow-x-auto">
-            <table className={cn(tableClass, 'min-w-[580px]')}>
+            <table className={cn(tableClass, 'min-w-[520px]')}>
               <colgroup>
                 <col style={{ width: 96 }} />
                 <col style={{ width: 132 }} />
                 <col />
-                <col style={{ width: 150 }} />
               </colgroup>
               <thead>
                 <tr>
@@ -511,7 +621,6 @@ export function ContractDrawer({
                     alignRight
                   />
                   <SortableTh label="Назначение" sortKey="purpose" sort={oplatySort.sort} onSort={oplatySort.toggle} className={thClass} />
-                  <SortableTh label="Статус" sortKey="status" sort={oplatySort.sort} onSort={oplatySort.toggle} className={thClass} />
                 </tr>
               </thead>
               <tbody>
@@ -524,9 +633,6 @@ export function ContractDrawer({
                       {formatMoney(row.amount)}
                     </td>
                     <td className={cn(tdClass, 'break-words')}>{row.purpose || '—'}</td>
-                    <td className={tdClass}>
-                      <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -544,12 +650,13 @@ export function ContractDrawer({
             persistKey={`${uiKey}:ks2`}
           >
             <div className="overflow-x-auto">
-            <table className={cn(tableClass, 'min-w-[500px]')}>
+            <table className={cn(tableClass, 'min-w-[560px]')}>
               <colgroup>
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '20%' }} />
-                <col style={{ width: '30%' }} />
-                <col style={{ width: '38%' }} />
+                <col style={{ width: '15%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '18%' }} />
+                <col style={{ width: '39%' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -571,11 +678,12 @@ export function ContractDrawer({
                     className={thClass}
                     alignRight
                   />
+                  <th className={thClass}>Дата договора</th>
                 </tr>
               </thead>
               <tbody>
                 {ks2Sorted.map((row) => {
-                  const link = row.linkUrl || extractLinks(row.payment)[0];
+                  const link = row.linkUrl || extractLinks(row.payment)[0] || '';
                   return (
                     <tr key={`${row.idH}-${row.ksNum}`}>
                       <td className={cn(tdClass, 'whitespace-nowrap')}>
@@ -607,6 +715,9 @@ export function ContractDrawer({
                       <td className={cn(tdClass, 'text-right')}>
                         <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
                       </td>
+                      <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                        {formatDate(row.dateBase || current.date)}
+                      </td>
                     </tr>
                   );
                 })}
@@ -626,11 +737,14 @@ export function ContractDrawer({
             persistKey={`${uiKey}:upd`}
           >
             <div className="overflow-x-auto">
-            <table className={cn(tableClass, 'min-w-[420px]')}>
+            <table className={cn(tableClass, 'min-w-[820px]')}>
               <colgroup>
-                <col style={{ width: '28%' }} />
-                <col style={{ width: '24%' }} />
-                <col />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '20%' }} />
+                <col style={{ width: '26%' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -644,11 +758,19 @@ export function ContractDrawer({
                     className={thClass}
                     alignRight
                   />
+                  <th className={thClass}>Дата договора</th>
+                  <th className={thClass}>Вид работ</th>
+                  <th className={thClass}>Подрядчик</th>
                 </tr>
               </thead>
               <tbody>
                 {updSorted.map((row) => {
-                  const link = row.linkUrl || extractLinks(row.payment)[0];
+                  const link =
+                    row.linkUrl ||
+                    extractLinks(row.payment)[0] ||
+                    extractLinks(row.contract)[0] ||
+                    current.contractUrl ||
+                    '';
                   return (
                   <tr key={`${row.idH}-${row.updNum}`}>
                     <td className={cn(tdClass, 'whitespace-nowrap')}>
@@ -676,6 +798,17 @@ export function ContractDrawer({
                     </td>
                     <td className={cn(tdClass, 'whitespace-nowrap text-right tabular-nums')}>
                       {formatMoney(row.sumUpd)}
+                    </td>
+                    <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                      {formatDate(row.dateBase || current.date)}
+                    </td>
+                    <td className={tdClass}>
+                      <div className="w-full truncate">{row.work || current.work || '—'}</div>
+                    </td>
+                    <td className={tdClass}>
+                      <div className="w-full truncate">
+                        {row.contractor || current.contractor || '—'}
+                      </div>
                     </td>
                   </tr>
                   );

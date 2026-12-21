@@ -13,12 +13,20 @@ import {
 import { computeKpiFromSummary, EMPTY_KPI, isPricedContract } from '../../data/selectors';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { loadCardUi, saveCardUi } from '../../lib/cardUi';
+import { buildEntityCardMetrics } from '../../lib/cardSnapshotMetrics';
+import {
+  CardSnapshotComparison,
+  CardSnapshotProvider,
+  CardSnapshotToolbar,
+} from './CardSnapshotScope';
+import { useCardSnapshot } from './cardSnapshotContext';
 import { excludeCisObjects } from '../../lib/cis';
 import { cn } from '../../lib/cn';
 import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/format';
 import { extractLinks, stripLinks } from '../../lib/links';
 import { defaultExportName, type ExportSheet } from '../../lib/excel';
-import { buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
+import type { ExportMeta, ExportStat } from '../../lib/exportShared';
+import { buildClosingTiles, buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
 import { sortByState, useSortState, type SortState } from '../../lib/sort';
 import { statusGroupOf, statusLabel, statusTone } from '../../lib/status';
 import type { DogovorRow, OplataRow } from '../../types/qiurk';
@@ -35,6 +43,8 @@ import { Tooltip } from '../ui/Tooltip';
 
 const thClass =
   'whitespace-nowrap border-b border-line bg-surface-2/80 px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.07em] text-muted';
+const thClassWrap =
+  'whitespace-normal border-b border-line bg-surface-2/80 px-2 py-2 text-left align-bottom text-[10px] font-semibold uppercase leading-tight tracking-[0.07em] text-muted';
 const tdClass =
   'overflow-hidden border-b border-line/60 px-2 py-2 align-middle text-[12px] text-ink-soft';
 
@@ -70,6 +80,10 @@ interface ClosingDoc {
   key: string;
   idA: number;
   contract: string;
+  work: string;
+  contractor: string;
+  object: string;
+  contractDate: string;
   kind: 'КС2' | 'УПД';
   number: string;
   date: string;
@@ -275,7 +289,15 @@ export interface EntityDrawerProps {
   onOpenClosings: (kind: 'contractor' | 'object', name: string) => void;
 }
 
-export function EntityDrawer({
+export function EntityDrawer(props: EntityDrawerProps) {
+  return (
+    <CardSnapshotProvider>
+      <EntityDrawerContent {...props} />
+    </CardSnapshotProvider>
+  );
+}
+
+function EntityDrawerContent({
   kind,
   name,
   onClose,
@@ -288,12 +310,14 @@ export function EntityDrawer({
   const {
     contracts,
     summary,
+    meta,
     related,
     relatedState,
     relatedError,
     ensureRelated,
     excludeCis,
   } = useQiurkData();
+  const cardSnapshot = useCardSnapshot();
 
   const contractsSort = useSortState<ContractSortKey>('cost', true);
   const breakdownSort = useSortState<
@@ -303,7 +327,17 @@ export function EntityDrawer({
     'date',
     true,
   );
-  const closingsSort = useSortState<'contract' | 'kind' | 'number' | 'date' | 'amount' | 'status'>(
+  const closingsSort = useSortState<
+    'contract' | 'kind' | 'number' | 'date' | 'contractDate' | 'amount' | 'status'
+  >('date', true);
+  const paymentGroupsSort = useSortState<'name' | 'count' | 'sum'>('sum', true);
+  const paymentContractsSort = useSortState<'work' | 'contract' | 'count' | 'sum'>('sum', true);
+  const paymentRowsSort = useSortState<'date' | 'amount' | 'purpose'>('date', true);
+  const closingGroupsSort = useSortState<'name' | 'count' | 'sum'>('sum', true);
+  const closingContractsSort = useSortState<
+    'work' | 'contract' | 'contractDate' | 'count' | 'sum'
+  >('sum', true);
+  const closingDocsSort = useSortState<'kind' | 'number' | 'date' | 'amount' | 'status'>(
     'date',
     true,
   );
@@ -311,6 +345,8 @@ export function EntityDrawer({
   const [contractsView, setContractsView] = useState<'grouped' | 'all'>(() =>
     loadCardUi<'grouped' | 'all'>(`${uiKey}:contractsView`, 'grouped'),
   );
+  const [paymentsView, setPaymentsView] = useState<'grouped' | 'all'>('grouped');
+  const [closingsView, setClosingsView] = useState<'grouped' | 'all'>('grouped');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     () => new Set(loadCardUi<string[]>(`${uiKey}:expandedGroups`, [])),
   );
@@ -445,10 +481,15 @@ export function EntityDrawer({
 
     for (const row of related.ks2) {
       if (!activeIds.has(row.idA)) continue;
+      const contractLine = contractByIdA.get(row.idA);
       docs.push({
         key: `ks2-${row.idH}-${row.ksNum}-${row.dateKs}`,
         idA: row.idA,
-        contract: contractByIdA.get(row.idA)?.contract ?? `idA ${row.idA}`,
+        contract: contractLine?.contract ?? `idA ${row.idA}`,
+        work: contractLine?.work ?? row.work ?? '',
+        contractor: contractLine?.contractor ?? row.contractor ?? '',
+        object: contractLine?.object ?? row.object ?? '',
+        contractDate: contractLine?.date ?? row.dateBase ?? '',
         kind: 'КС2',
         number: row.ksNum,
         date: row.dateKs,
@@ -460,16 +501,26 @@ export function EntityDrawer({
 
     for (const row of related.upd) {
       if (!activeIds.has(row.idA)) continue;
+      const contractLine = contractByIdA.get(row.idA);
       docs.push({
         key: `upd-${row.idH}-${row.updNum}-${row.dateUpd}`,
         idA: row.idA,
-        contract: contractByIdA.get(row.idA)?.contract ?? `idA ${row.idA}`,
+        contract: contractLine?.contract ?? `idA ${row.idA}`,
+        work: contractLine?.work ?? row.work ?? '',
+        contractor: contractLine?.contractor ?? row.contractor ?? '',
+        object: contractLine?.object ?? row.object ?? '',
+        contractDate: contractLine?.date ?? row.dateBase ?? '',
         kind: 'УПД',
         number: row.updNum,
         date: row.dateUpd,
         amount: row.sumUpd,
         status: '',
-        link: row.linkUrl || extractLinks(row.payment)[0] || '',
+        link:
+          row.linkUrl ||
+          extractLinks(row.payment)[0] ||
+          extractLinks(row.contract)[0] ||
+          contractLine?.contractUrl ||
+          '',
       });
     }
 
@@ -481,11 +532,33 @@ export function EntityDrawer({
     [baseRows, summary],
   );
 
+  const snapshotComparison = useMemo(() => {
+    if (!name || !cardSnapshot.compareDate || !cardSnapshot.activeDataset || !cardSnapshot.compareDataset) {
+      return null;
+    }
+    return {
+      base: buildEntityCardMetrics(cardSnapshot.activeDataset, kind, name, excludeCis),
+      compare: buildEntityCardMetrics(cardSnapshot.compareDataset, kind, name, excludeCis),
+      baseDate: cardSnapshot.activeDataset.date,
+      compareDate: cardSnapshot.compareDataset.date,
+    };
+  }, [
+    name,
+    kind,
+    excludeCis,
+    cardSnapshot.compareDate,
+    cardSnapshot.activeDataset,
+    cardSnapshot.compareDataset,
+  ]);
+
   if (!name) return null;
 
   const relatedLoading = relatedState === 'loading' || relatedState === 'idle';
 
   const contractCost = sumOf(contractLines, (line) => line.cost);
+  const contractPaid = sumOf(contractLines, (line) => line.paid);
+  const contractClosed = sumOf(contractLines, (line) => line.closed);
+  const contractToClose = sumOf(contractLines, (line) => line.toClose);
   const paymentSum = sumOf(payments, (row) => row.amount);
   const ks2Docs = closings.filter((doc) => doc.kind === 'КС2');
   const updDocs = closings.filter((doc) => doc.kind === 'УПД');
@@ -519,13 +592,141 @@ export function EntityDrawer({
   const sortedClosings = sortByState(closings, closingsSort.sort, (doc, key) => {
     if (key === 'amount') return doc.amount;
     if (key === 'number') return doc.number;
-    if (key === 'date') return doc.date;
     if (key === 'kind') return doc.kind;
     if (key === 'contract') return doc.contract;
+    if (key === 'date') return doc.date;
+    if (key === 'contractDate') return doc.contractDate;
     return doc.status;
   });
   const displayedClosings = sortedClosings.filter((doc) => closingKinds.has(doc.kind));
+
   const counterpartyLabel = kind === 'object' ? 'Подрядчик' : 'Объект';
+
+  const paymentGroups = (() => {
+    const counterparties = new Map<
+      string,
+      {
+        key: string;
+        name: string;
+        contracts: Map<
+          string,
+          { key: string; work: string; contract: string; rows: OplataRow[]; sum: number }
+        >;
+        count: number;
+        sum: number;
+      }
+    >();
+    for (const row of sortedPayments) {
+      const line = row.idA !== null ? contractByIdA.get(row.idA) : undefined;
+      const counterpartyName =
+        ((kind === 'object' ? row.contractor || line?.contractor : row.object || line?.object) ||
+          `Без ${counterpartyLabel.toLowerCase()}`).trim();
+      const counterpartyKey = `cp:${counterpartyName}`;
+      const contractKey = row.idA !== null ? `idA:${row.idA}` : `free:${row.purpose || row.date}`;
+      const contractName =
+        row.idA !== null
+          ? (line?.contract ?? `idA ${row.idA}`)
+          : 'Без договора';
+      const workName = row.idA !== null ? (line?.work ?? '') : 'Без договора';
+
+      const counterparty =
+        counterparties.get(counterpartyKey) ?? {
+          key: counterpartyKey,
+          name: counterpartyName,
+          contracts: new Map(),
+          count: 0,
+          sum: 0,
+        };
+      const contract =
+        counterparty.contracts.get(contractKey) ?? {
+          key: contractKey,
+          work: workName,
+          contract: contractName,
+          rows: [],
+          sum: 0,
+        };
+      contract.rows.push(row);
+      contract.sum += row.amount ?? 0;
+      counterparty.contracts.set(contractKey, contract);
+      counterparty.count++;
+      counterparty.sum += row.amount ?? 0;
+      counterparties.set(counterpartyKey, counterparty);
+    }
+    return [...counterparties.values()].map((group) => ({
+      ...group,
+      contractGroups: [...group.contracts.values()],
+    }));
+  })();
+
+  const closingGroups = (() => {
+    const counterparties = new Map<
+      string,
+      {
+        key: string;
+        name: string;
+        contracts: Map<
+          string,
+          {
+            key: string;
+            work: string;
+            contract: string;
+            contractDate: string;
+            docs: ClosingDoc[];
+            sum: number;
+          }
+        >;
+        count: number;
+        sum: number;
+      }
+    >();
+    for (const doc of displayedClosings) {
+      const counterpartyName =
+        ((kind === 'object' ? doc.contractor : doc.object) ||
+          `Без ${counterpartyLabel.toLowerCase()}`).trim();
+      const counterpartyKey = `cp:${counterpartyName}`;
+      const contractKey = `idA:${doc.idA}`;
+      const counterparty =
+        counterparties.get(counterpartyKey) ?? {
+          key: counterpartyKey,
+          name: counterpartyName,
+          contracts: new Map(),
+          count: 0,
+          sum: 0,
+        };
+      const contract =
+        counterparty.contracts.get(contractKey) ?? {
+          key: contractKey,
+          work: doc.work,
+          contract: doc.contract,
+          contractDate: doc.contractDate,
+          docs: [],
+          sum: 0,
+        };
+      contract.docs.push(doc);
+      contract.sum += doc.amount ?? 0;
+      counterparty.contracts.set(contractKey, contract);
+      counterparty.count++;
+      counterparty.sum += doc.amount ?? 0;
+      counterparties.set(counterpartyKey, counterparty);
+    }
+    return [...counterparties.values()].map((group) => ({
+      ...group,
+      contractGroups: [...group.contracts.values()],
+    }));
+  })();
+
+  const sortedPaymentGroups = sortByState(paymentGroups, paymentGroupsSort.sort, (group, key) => {
+    if (key === 'name') return group.name;
+    if (key === 'count') return group.count;
+    return group.sum;
+  });
+
+  const sortedClosingGroups = sortByState(closingGroups, closingGroupsSort.sort, (group, key) => {
+    if (key === 'name') return group.name;
+    if (key === 'count') return group.count;
+    return group.sum;
+  });
+
   const counterpartyCountLabel = kind === 'object' ? 'Подрядчиков' : 'Объектов';
   const groupByLabel = kind === 'object' ? 'По подрядчикам' : 'По объектам';
   const CounterpartyIcon = kind === 'object' ? Building2 : MapPin;
@@ -538,6 +739,18 @@ export function EntityDrawer({
 
   const paymentStats = buildPaymentSummaryStats(payments, paymentSum, contractCost);
   const paymentColumns = 4;
+  const paymentTiles: ExportStat[] = [
+    { label: 'Оплачено', value: formatMoney(kpi.contractedPaid) },
+    {
+      label: 'Оплачено от суммы договоров',
+      value: formatPercent(kpi.paidShare),
+      hint: `${formatMoney(kpi.contractedPaid)} из ${formatMoney(kpi.contractedCost)}`,
+    },
+    { label: 'Платежей, шт.', value: formatNumber(payments.length) },
+    ...paymentStats
+      .filter((stat) => stat.label !== 'Платежи')
+      .map((stat) => ({ label: stat.label, value: stat.value, hint: stat.hint })),
+  ];
 
   const closureStats: SectionStat[] = [
     {
@@ -550,81 +763,178 @@ export function EntityDrawer({
     { label: 'К закрытию', value: formatMoney(kpi.remainder) },
   ];
 
-  const exportSheets = (): ExportSheet[] => [
-    {
-      name: 'Сводка',
-      columns: [{ header: 'Показатель' }, { header: 'Значение' }],
-      rows: [
-        [kind === 'object' ? 'Объект' : 'Подрядчик', name],
-        ['Договоров', formatNumber(kpi.contractedUnique)],
-        ['Сумма договоров', formatMoney(kpi.contractedCost)],
-        ['Оплачено', formatMoney(kpi.contractedPaid)],
-        ['Закрыто', formatMoney(kpi.closedSum)],
-        ['К закрытию', formatMoney(kpi.remainder)],
-        ['Оплачено от суммы', formatPercent(kpi.paidShare)],
-        ['Закрыто от оплат', formatPercent(kpi.closureShare)],
-      ],
-    },
-    {
-      name: 'Договоры',
-      columns: [
-        { header: 'Вид работ' },
-        { header: 'Договор' },
-        { header: kind === 'object' ? 'Подрядчик' : 'Объект' },
-        { header: 'Дата', format: 'date' },
-        { header: 'Сумма', format: 'money' },
-        { header: 'Оплачено', format: 'money' },
-        { header: 'Закрыто', format: 'money' },
-        { header: 'К закрытию', format: 'money' },
-      ],
-      rows: sortedContractLines.map((line) => [
-        line.work,
-        { text: line.contract, url: line.contractUrl || undefined },
-        kind === 'object' ? line.contractor : line.object,
-        line.date,
-        line.cost,
-        line.paid,
-        line.closed,
-        line.toClose,
-      ]),
-    },
-    {
-      name: 'Оплаты',
-      columns: [
-        { header: 'Дата', format: 'date' },
-        { header: 'Договор' },
-        { header: 'Сумма', format: 'money' },
-        { header: 'Назначение' },
-        { header: 'Статус' },
-      ],
-      rows: sortedPayments.map((row) => [
-        row.date,
-        row.idA !== null ? (contractByIdA.get(row.idA)?.contract ?? String(row.idA)) : '—',
-        row.amount,
-        row.purpose,
-        row.status ? statusLabel(row.status) : '',
-      ]),
-    },
-    {
-      name: 'Закрытия',
-      columns: [
-        { header: 'Договор' },
-        { header: 'Тип' },
-        { header: 'Номер' },
-        { header: 'Дата', format: 'date' },
-        { header: 'Сумма', format: 'money' },
-        { header: 'Статус' },
-      ],
-      rows: sortedClosings.map((doc) => [
-        doc.contract,
-        doc.kind,
-        { text: doc.number || '—', url: doc.link || undefined },
-        doc.date,
-        doc.amount,
-        doc.status ? statusLabel(doc.status) : '',
-      ]),
-    },
-  ];
+  const exportMeta = (): ExportMeta => ({
+    title: name ?? '',
+    sourceDate: meta?.exportedAt,
+    note: excludeCis ? 'Города CIS исключены из выгрузки' : undefined,
+  });
+
+  const exportSheets = (): ExportSheet[] => {
+    const ks2ExportDocs = sortedClosings.filter((doc) => doc.kind === 'КС2');
+    const updExportDocs = sortedClosings.filter((doc) => doc.kind === 'УПД');
+    const mainTiles: ExportStat[] = [
+      {
+        group: 'Договоры',
+        label: 'Договоров, шт.',
+        value: formatNumber(kpi.contractedUnique),
+      },
+      {
+        group: 'Договоры',
+        label: 'Сумма договоров',
+        value: formatMoney(kpi.contractedCost),
+      },
+      {
+        group: 'Договоры',
+        label: `${counterpartyCountLabel}, шт.`,
+        value: formatNumber(breakdownLines.length),
+      },
+      ...paymentTiles.map((tile) => ({ ...tile, group: 'Оплаты' })),
+      {
+        group: 'Закрытия',
+        label: 'Закрыто',
+        value: formatMoney(kpi.closedSum),
+      },
+      {
+        group: 'Закрытия',
+        label: 'Закрыто от оплат',
+        value: formatPercent(kpi.closureShare),
+        hint: `${formatMoney(kpi.closedSum)} из ${formatMoney(kpi.contractedPaid)}`,
+      },
+      {
+        group: 'Закрытия',
+        label: 'К закрытию',
+        value: formatMoney(kpi.remainder),
+      },
+      {
+        group: 'Закрытия',
+        label: 'Сумма УПД',
+        value: formatMoney(updDocsSum),
+        hint: `${formatNumber(updDocs.length)} шт.`,
+      },
+      {
+        group: 'Закрытия',
+        label: 'Документов, шт.',
+        value: formatNumber(closings.length),
+      },
+      ...buildClosingTiles(
+        ks2ExportDocs.map((doc) => ({ status: doc.status, amount: doc.amount })),
+        'КС2',
+      ).map((tile) => ({ ...tile, group: 'КС2 по статусам' })),
+    ];
+    const closeBaseColumns = [
+      { header: 'Договор' },
+      { header: 'Дата договора', format: 'date' as const },
+      { header: 'Вид работ' },
+      { header: counterpartyLabel },
+      { header: 'Номер' },
+      { header: 'Дата', format: 'date' as const },
+      { header: 'Сумма', format: 'money' as const },
+    ];
+    const counterpartyOf = (doc: ClosingDoc) =>
+      kind === 'object' ? doc.contractor : doc.object;
+    return [
+      {
+        name: 'Статистика',
+        columns: [],
+        rows: [],
+        tiles: mainTiles,
+        defaultSelected: true,
+      },
+      {
+        name: 'Договоры',
+        countLabel: 'Договоров',
+        defaultSelected: true,
+        stats: [
+          { label: 'Договоров, шт.', value: formatNumber(contractLines.length) },
+          {
+            label: `${counterpartyCountLabel}, шт.`,
+            value: formatNumber(breakdownLines.length),
+          },
+          { label: 'Сумма договоров', value: formatMoney(contractCost) },
+          { label: 'Оплачено', value: formatMoney(contractPaid) },
+          { label: 'Закрыто', value: formatMoney(contractClosed) },
+          { label: 'К закрытию', value: formatMoney(contractToClose) },
+        ],
+        columns: [
+          { header: 'Вид работ' },
+          { header: 'Договор' },
+          { header: counterpartyLabel },
+          { header: 'Дата', format: 'date' },
+          { header: 'Сумма', format: 'money' },
+          { header: 'Оплачено', format: 'money' },
+          { header: 'Закрыто', format: 'money' },
+          { header: 'К закрытию', format: 'money' },
+        ],
+        rows: sortedContractLines.map((line) => [
+          line.work,
+          { text: line.contract, url: line.contractUrl || undefined },
+          kind === 'object' ? line.contractor : line.object,
+          line.date,
+          line.cost,
+          line.paid,
+          line.closed,
+          line.toClose,
+        ]),
+      },
+      {
+        name: 'Оплаты',
+        countLabel: 'Оплат',
+        defaultSelected: true,
+        stats: paymentTiles,
+        columns: [
+          { header: 'Дата', format: 'date' },
+          { header: 'Договор' },
+          { header: 'Сумма', format: 'money' },
+          { header: 'Назначение' },
+        ],
+        rows: sortedPayments.map((row) => [
+          row.date,
+          row.idA !== null ? (contractByIdA.get(row.idA)?.contract ?? String(row.idA)) : '—',
+          row.amount,
+          row.purpose,
+        ]),
+      },
+      {
+        name: 'КС2',
+        countLabel: 'КС2',
+        defaultSelected: true,
+        stats: buildClosingTiles(
+          ks2ExportDocs.map((doc) => ({ status: doc.status, amount: doc.amount })),
+          'КС2',
+        ),
+        columns: [...closeBaseColumns, { header: 'Статус', format: 'status' }],
+        rows: ks2ExportDocs.map((doc) => [
+          doc.contract,
+          doc.contractDate,
+          doc.work,
+          counterpartyOf(doc),
+          { text: doc.number || '—', url: doc.link || undefined },
+          doc.date,
+          doc.amount,
+          doc.status ? statusLabel(doc.status) : '',
+        ]),
+      },
+      {
+        name: 'УПД',
+        countLabel: 'УПД',
+        defaultSelected: true,
+        stats: [
+          { label: 'УПД, шт.', value: formatNumber(updExportDocs.length) },
+          { label: 'Сумма УПД', value: formatMoney(updDocsSum) },
+        ],
+        columns: closeBaseColumns,
+        rows: updExportDocs.map((doc) => [
+          doc.contract,
+          doc.contractDate,
+          doc.work,
+          counterpartyOf(doc),
+          { text: doc.number || '—', url: doc.link || undefined },
+          doc.date,
+          doc.amount,
+        ]),
+      },
+    ];
+  };
 
   return (
     <Drawer
@@ -640,11 +950,21 @@ export function EntityDrawer({
             `${kind === 'object' ? 'Объект' : 'Подрядчик'}_${name}`,
           )}
           getSheets={exportSheets}
+          getMeta={exportMeta}
           disabled={relatedLoading}
         />
       }
     >
       <div className="space-y-4">
+        <CardSnapshotToolbar />
+        {snapshotComparison ? (
+          <CardSnapshotComparison
+            baseMetrics={snapshotComparison.base}
+            compareMetrics={snapshotComparison.compare}
+            baseDate={snapshotComparison.baseDate}
+            compareDate={snapshotComparison.compareDate}
+          />
+        ) : null}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <MoneyTile
             label="Договоров"
@@ -931,54 +1251,314 @@ export function EntityDrawer({
               }
             />
           ) : (
-            <div className="max-h-[420px] overflow-auto">
-              <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
-                <colgroup>
-                  <col style={{ width: '13%' }} />
-                  <col style={{ width: '25%' }} />
-                  <col style={{ width: '16%' }} />
-                  <col style={{ width: '29%' }} />
-                  <col style={{ width: '17%' }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <SortableTh label="Дата" sortKey="date" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClass} />
-                    <SortableTh label="Договор" sortKey="contract" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClass} />
-                    <SortableTh label="Сумма" sortKey="amount" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClass} alignRight />
-                    <SortableTh label="Назначение" sortKey="purpose" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClass} />
-                    <SortableTh label="Статус" sortKey="status" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClass} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedPayments.map((row, index) => {
-                    const line = row.idA !== null ? contractByIdA.get(row.idA) : undefined;
-                    return (
-                      <tr key={`${row.idH ?? 'x'}-${row.date}-${index}`} className="transition-colors hover:bg-surface-2/50">
-                        <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
-                          {formatDate(row.date)}
-                        </td>
-                        <td className={tdClass}>
-                          <div className="w-full truncate">{line?.contract || '—'}</div>
-                        </td>
-                        <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
-                          {formatMoney(row.amount)}
-                        </td>
-                        <td className={tdClass}>
-                          <div className="w-full truncate">{row.purpose || '—'}</div>
-                        </td>
-                        <td className={tdClass}>
-                          {row.status ? (
-                            <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/35 px-3 py-2">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentsView('grouped')}
+                    className={cn(
+                      'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                      paymentsView === 'grouped'
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-muted hover:bg-surface-2 hover:text-ink',
+                    )}
+                  >
+                    {kind === 'object' ? 'По подрядчикам' : 'По объектам'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentsView('all')}
+                    className={cn(
+                      'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                      paymentsView === 'all'
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-muted hover:bg-surface-2 hover:text-ink',
+                    )}
+                  >
+                    Все оплаты
+                  </button>
+                </div>
+                <span className="text-[11px] text-muted">
+                  {paymentsView === 'grouped'
+                    ? 'Клик — раскрыть договоры и платежи'
+                    : 'Все платежи'}
+                </span>
+              </div>
+              {paymentsView === 'grouped' ? (
+                <div className="max-h-[420px] overflow-auto">
+                  <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-[12px]">
+                    <colgroup>
+                      <col style={{ width: 34 }} />
+                      <col />
+                      <col style={{ width: 110 }} />
+                      <col style={{ width: 160 }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th className={thClass} />
+                        <SortableTh
+                          label={counterpartyLabel}
+                          sortKey="name"
+                          sort={paymentGroupsSort.sort}
+                          onSort={paymentGroupsSort.toggle}
+                          className={thClass}
+                        />
+                        <SortableTh
+                          label="Платежей"
+                          sortKey="count"
+                          sort={paymentGroupsSort.sort}
+                          onSort={paymentGroupsSort.toggle}
+                          className={thClass}
+                          alignRight
+                        />
+                        <SortableTh
+                          label="Оплачено"
+                          sortKey="sum"
+                          sort={paymentGroupsSort.sort}
+                          onSort={paymentGroupsSort.toggle}
+                          className={thClass}
+                          alignRight
+                        />
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {sortedPaymentGroups.map((group) => {
+                        const groupKey = `payments:${group.key}`;
+                        const expanded = expandedGroups.has(groupKey);
+                        return (
+                          <Fragment key={groupKey}>
+                            <tr
+                              className="cursor-pointer transition-colors hover:bg-surface-2/50"
+                              onClick={() => toggleGroup(groupKey)}
+                            >
+                              <td className={cn(tdClass, 'pr-0')}>
+                                {expanded ? (
+                                  <ChevronDown size={14} className="text-muted" />
+                                ) : (
+                                  <ChevronRight size={14} className="text-muted" />
+                                )}
+                              </td>
+                              <td className={tdClass}>
+                                <div className="w-full truncate font-medium text-ink">{group.name}</div>
+                              </td>
+                              <td className={cn(tdClass, 'text-right tabular-nums')}>
+                                {formatNumber(group.count)}
+                              </td>
+                              <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                                {formatMoney(group.sum)}
+                              </td>
+                            </tr>
+                            {expanded ? (
+                              <tr>
+                                <td colSpan={4} className="border-b border-line/60 bg-surface-2/30 p-0">
+                                  <div className="p-3">
+                                    <div className="max-h-[340px] overflow-auto rounded-xl border border-line bg-surface">
+                                      <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
+                                        <colgroup>
+                                          <col style={{ width: 34 }} />
+                                          <col />
+                                          <col style={{ width: 110 }} />
+                                          <col style={{ width: 200 }} />
+                                        </colgroup>
+                                        <thead>
+                                          <tr>
+                                            <th className={thClass} />
+                                            <SortableTh
+                                              label="Работа / договор"
+                                              sortKey="work"
+                                              sort={paymentContractsSort.sort}
+                                              onSort={paymentContractsSort.toggle}
+                                              className={thClassWrap}
+                                            />
+                                            <SortableTh
+                                              label="Платежей"
+                                              sortKey="count"
+                                              sort={paymentContractsSort.sort}
+                                              onSort={paymentContractsSort.toggle}
+                                              className={thClassWrap}
+                                              alignRight
+                                            />
+                                            <SortableTh
+                                              label="Оплачено по договору"
+                                              sortKey="sum"
+                                              sort={paymentContractsSort.sort}
+                                              onSort={paymentContractsSort.toggle}
+                                              className={thClassWrap}
+                                              alignRight
+                                            />
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {sortByState(
+                                            group.contractGroups,
+                                            paymentContractsSort.sort,
+                                            (contract, key) => {
+                                              if (key === 'work') return contract.work;
+                                              if (key === 'contract') return contract.contract;
+                                              if (key === 'count') return contract.rows.length;
+                                              return contract.sum;
+                                            },
+                                          ).map((contract) => {
+                                            const contractKey = `payments:ct:${group.key}:${contract.key}`;
+                                            const contractExpanded = expandedGroups.has(contractKey);
+                                            return (
+                                              <Fragment key={contractKey}>
+                                                <tr
+                                                  className="cursor-pointer transition-colors hover:bg-surface-2/60"
+                                                  onClick={() => toggleGroup(contractKey)}
+                                                >
+                                                  <td className={cn(tdClass, 'pr-0')}>
+                                                    {contractExpanded ? (
+                                                      <ChevronDown size={13} className="text-muted" />
+                                                    ) : (
+                                                      <ChevronRight size={13} className="text-muted" />
+                                                    )}
+                                                  </td>
+                                                  <td className={tdClass}>
+                                                    <div className="w-full truncate font-medium text-ink">
+                                                      {contract.work || '—'}
+                                                    </div>
+                                                    <div className="mt-0.5 w-full truncate text-[10px] leading-tight text-muted">
+                                                      {contract.contract || '—'}
+                                                    </div>
+                                                  </td>
+                                                  <td className={cn(tdClass, 'text-right tabular-nums')}>
+                                                    {formatNumber(contract.rows.length)}
+                                                  </td>
+                                                  <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                                                    {formatMoney(contract.sum)}
+                                                  </td>
+                                                </tr>
+                                                {contractExpanded ? (
+                                                  <tr>
+                                                    <td colSpan={4} className="border-b border-line/60 bg-surface-2/20 p-0">
+                                                      <div className="p-3">
+                                                        <div className="max-h-[300px] overflow-auto rounded-xl border border-line bg-surface">
+                                                          <table className="w-full min-w-[520px] table-fixed border-separate border-spacing-0 text-[12px]">
+                                                            <colgroup>
+                                                              <col style={{ width: 110 }} />
+                                                              <col style={{ width: 150 }} />
+                                                              <col />
+                                                            </colgroup>
+                                                            <thead>
+                                                              <tr>
+                                                                <SortableTh
+                                                                  label="Дата"
+                                                                  sortKey="date"
+                                                                  sort={paymentRowsSort.sort}
+                                                                  onSort={paymentRowsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                />
+                                                                <SortableTh
+                                                                  label="Сумма"
+                                                                  sortKey="amount"
+                                                                  sort={paymentRowsSort.sort}
+                                                                  onSort={paymentRowsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                  alignRight
+                                                                />
+                                                                <SortableTh
+                                                                  label="Назначение"
+                                                                  sortKey="purpose"
+                                                                  sort={paymentRowsSort.sort}
+                                                                  onSort={paymentRowsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                />
+                                                              </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                              {sortByState(
+                                                                contract.rows,
+                                                                paymentRowsSort.sort,
+                                                                (row, key) => {
+                                                                  if (key === 'date') return row.date;
+                                                                  if (key === 'amount') return row.amount ?? 0;
+                                                                  return row.purpose;
+                                                                },
+                                                              ).map((row, index) => (
+                                                                <tr key={`${row.idH ?? 'x'}-${row.date}-${index}`}>
+                                                                  <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                                                                    {formatDate(row.date)}
+                                                                  </td>
+                                                                  <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                                                                    {formatMoney(row.amount)}
+                                                                  </td>
+                                                                  <td className={tdClass}>
+                                                                    <div className="w-full truncate">{row.purpose || '—'}</div>
+                                                                  </td>
+                                                                </tr>
+                                                              ))}
+                                                            </tbody>
+                                                          </table>
+                                                        </div>
+                                                      </div>
+                                                    </td>
+                                                  </tr>
+                                                ) : null}
+                                              </Fragment>
+                                            );
+                                          })}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="max-h-[420px] overflow-auto">
+                  <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
+                    <colgroup>
+                      <col style={{ width: '43%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '17%' }} />
+                      <col style={{ width: '28%' }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <SortableTh label="Работа / договор" sortKey="contract" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClassWrap} />
+                        <SortableTh label="Дата" sortKey="date" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClassWrap} />
+                        <SortableTh label="Сумма" sortKey="amount" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClassWrap} alignRight />
+                        <SortableTh label="Назначение" sortKey="purpose" sort={paymentsSort.sort} onSort={paymentsSort.toggle} className={thClassWrap} />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedPayments.map((row, index) => {
+                        const line = row.idA !== null ? contractByIdA.get(row.idA) : undefined;
+                        return (
+                          <tr key={`${row.idH ?? 'x'}-${row.date}-${index}`} className="transition-colors hover:bg-surface-2/50">
+                            <td className={tdClass}>
+                              <div className="w-full truncate font-medium text-ink">
+                                {line?.work || '—'}
+                              </div>
+                              <div className="mt-0.5 w-full truncate text-[10px] leading-tight text-muted">
+                                {line?.contract || '—'}
+                              </div>
+                            </td>
+                            <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                              {formatDate(row.date)}
+                            </td>
+                            <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                              {formatMoney(row.amount)}
+                            </td>
+                            <td className={tdClass}>
+                              <div className="w-full truncate">{row.purpose || '—'}</div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
         </CollapsibleStatsSection>
 
@@ -1007,6 +1587,32 @@ export function EntityDrawer({
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2/35 px-3 py-2">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
+                  <button
+                    type="button"
+                    onClick={() => setClosingsView('grouped')}
+                    className={cn(
+                      'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                      closingsView === 'grouped'
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-muted hover:bg-surface-2 hover:text-ink',
+                    )}
+                  >
+                    {kind === 'object' ? 'По подрядчикам' : 'По объектам'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClosingsView('all')}
+                    className={cn(
+                      'h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors',
+                      closingsView === 'all'
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-muted hover:bg-surface-2 hover:text-ink',
+                    )}
+                  >
+                    Все закрытия
+                  </button>
+                </div>
                 <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
                   Показать
                 </span>
@@ -1047,36 +1653,330 @@ export function EntityDrawer({
                   {formatNumber(sortedClosings.length)}
                 </span>
               </div>
+              {closingsView === 'grouped' ? (
+                <div className="max-h-[420px] overflow-auto">
+                  <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 text-[12px]">
+                    <colgroup>
+                      <col style={{ width: 34 }} />
+                      <col />
+                      <col style={{ width: 110 }} />
+                      <col style={{ width: 160 }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th className={thClass} />
+                        <SortableTh
+                          label={counterpartyLabel}
+                          sortKey="name"
+                          sort={closingGroupsSort.sort}
+                          onSort={closingGroupsSort.toggle}
+                          className={thClass}
+                        />
+                        <SortableTh
+                          label="Документов"
+                          sortKey="count"
+                          sort={closingGroupsSort.sort}
+                          onSort={closingGroupsSort.toggle}
+                          className={thClass}
+                          alignRight
+                        />
+                        <SortableTh
+                          label="Сумма"
+                          sortKey="sum"
+                          sort={closingGroupsSort.sort}
+                          onSort={closingGroupsSort.toggle}
+                          className={thClass}
+                          alignRight
+                        />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedClosingGroups.map((group) => {
+                        const groupKey = `closings:${group.key}`;
+                        const expanded = expandedGroups.has(groupKey);
+                        return (
+                          <Fragment key={groupKey}>
+                            <tr
+                              className="cursor-pointer transition-colors hover:bg-surface-2/50"
+                              onClick={() => toggleGroup(groupKey)}
+                            >
+                              <td className={cn(tdClass, 'pr-0')}>
+                                {expanded ? (
+                                  <ChevronDown size={14} className="text-muted" />
+                                ) : (
+                                  <ChevronRight size={14} className="text-muted" />
+                                )}
+                              </td>
+                              <td className={tdClass}>
+                                <div className="w-full truncate font-medium text-ink">
+                                  {group.name}
+                                </div>
+                              </td>
+                              <td className={cn(tdClass, 'text-right tabular-nums')}>
+                                {formatNumber(group.count)}
+                              </td>
+                              <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                                {formatMoney(group.sum)}
+                              </td>
+                            </tr>
+                            {expanded ? (
+                              <tr>
+                                <td colSpan={4} className="border-b border-line/60 bg-surface-2/30 p-0">
+                                  <div className="p-3">
+                                    <div className="max-h-[340px] overflow-auto rounded-xl border border-line bg-surface">
+                                      <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 text-[12px]">
+                                        <colgroup>
+                                          <col style={{ width: 34 }} />
+                                          <col />
+                                          <col style={{ width: 105 }} />
+                                          <col style={{ width: 105 }} />
+                                          <col style={{ width: 185 }} />
+                                        </colgroup>
+                                        <thead>
+                                          <tr>
+                                            <th className={thClass} />
+                                            <SortableTh
+                                              label="Работа / договор"
+                                              sortKey="work"
+                                              sort={closingContractsSort.sort}
+                                              onSort={closingContractsSort.toggle}
+                                              className={thClassWrap}
+                                            />
+                                            <SortableTh
+                                              label="Дата договора"
+                                              sortKey="contractDate"
+                                              sort={closingContractsSort.sort}
+                                              onSort={closingContractsSort.toggle}
+                                              className={thClassWrap}
+                                            />
+                                            <SortableTh
+                                              label="Документов"
+                                              sortKey="count"
+                                              sort={closingContractsSort.sort}
+                                              onSort={closingContractsSort.toggle}
+                                              className={thClassWrap}
+                                              alignRight
+                                            />
+                                            <SortableTh
+                                              label="Собственное значение"
+                                              sortKey="sum"
+                                              sort={closingContractsSort.sort}
+                                              onSort={closingContractsSort.toggle}
+                                              className={thClassWrap}
+                                              alignRight
+                                            />
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {sortByState(
+                                            group.contractGroups,
+                                            closingContractsSort.sort,
+                                            (contract, key) => {
+                                              if (key === 'work') return contract.work;
+                                              if (key === 'contract') return contract.contract;
+                                              if (key === 'contractDate') return contract.contractDate;
+                                              if (key === 'count') return contract.docs.length;
+                                              return contract.sum;
+                                            },
+                                          ).map((contract) => {
+                                            const contractKey = `closings:ct:${group.key}:${contract.key}`;
+                                            const contractExpanded = expandedGroups.has(contractKey);
+                                            return (
+                                              <Fragment key={contractKey}>
+                                                <tr
+                                                  className="cursor-pointer transition-colors hover:bg-surface-2/60"
+                                                  onClick={() => toggleGroup(contractKey)}
+                                                >
+                                                  <td className={cn(tdClass, 'pr-0')}>
+                                                    {contractExpanded ? (
+                                                      <ChevronDown size={13} className="text-muted" />
+                                                    ) : (
+                                                      <ChevronRight size={13} className="text-muted" />
+                                                    )}
+                                                  </td>
+                                                  <td className={tdClass}>
+                                                    <div className="w-full truncate font-medium text-ink">
+                                                      {contract.work || '—'}
+                                                    </div>
+                                                    <div className="mt-0.5 w-full truncate text-[10px] leading-tight text-muted">
+                                                      {contract.contract || '—'}
+                                                    </div>
+                                                  </td>
+                                                  <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                                                    {formatDate(contract.contractDate)}
+                                                  </td>
+                                                  <td className={cn(tdClass, 'text-right tabular-nums')}>
+                                                    {formatNumber(contract.docs.length)}
+                                                  </td>
+                                                  <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                                                    {formatMoney(contract.sum)}
+                                                  </td>
+                                                </tr>
+                                                {contractExpanded ? (
+                                                  <tr>
+                                                    <td colSpan={5} className="border-b border-line/60 bg-surface-2/20 p-0">
+                                                      <div className="p-3">
+                                                        <div className="max-h-[300px] overflow-auto rounded-xl border border-line bg-surface">
+                                                          <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-0 text-[12px]">
+                                                            <colgroup>
+                                                              <col style={{ width: 64 }} />
+                                                              <col style={{ width: 120 }} />
+                                                              <col style={{ width: 110 }} />
+                                                              <col style={{ width: 150 }} />
+                                                              <col />
+                                                            </colgroup>
+                                                            <thead>
+                                                              <tr>
+                                                                <SortableTh
+                                                                  label="Тип"
+                                                                  sortKey="kind"
+                                                                  sort={closingDocsSort.sort}
+                                                                  onSort={closingDocsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                />
+                                                                <SortableTh
+                                                                  label="Номер"
+                                                                  sortKey="number"
+                                                                  sort={closingDocsSort.sort}
+                                                                  onSort={closingDocsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                />
+                                                                <SortableTh
+                                                                  label="Дата"
+                                                                  sortKey="date"
+                                                                  sort={closingDocsSort.sort}
+                                                                  onSort={closingDocsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                />
+                                                                <SortableTh
+                                                                  label="Сумма"
+                                                                  sortKey="amount"
+                                                                  sort={closingDocsSort.sort}
+                                                                  onSort={closingDocsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                  alignRight
+                                                                />
+                                                                <SortableTh
+                                                                  label="Статус"
+                                                                  sortKey="status"
+                                                                  sort={closingDocsSort.sort}
+                                                                  onSort={closingDocsSort.toggle}
+                                                                  className={thClassWrap}
+                                                                  alignRight
+                                                                />
+                                                              </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                              {sortByState(
+                                                                contract.docs,
+                                                                closingDocsSort.sort,
+                                                                (doc, key) => {
+                                                                  if (key === 'kind') return doc.kind;
+                                                                  if (key === 'number') return doc.number;
+                                                                  if (key === 'date') return doc.date;
+                                                                  if (key === 'amount') return doc.amount ?? 0;
+                                                                  return doc.status;
+                                                                },
+                                                              ).map((doc) => (
+                                                                <tr key={doc.key}>
+                                                                  <td className={tdClass}>
+                                                                    <Badge tone={doc.kind === 'КС2' ? 'accent' : 'info'}>
+                                                                      {doc.kind}
+                                                                    </Badge>
+                                                                  </td>
+                                                                  <td className={cn(tdClass, 'font-medium')}>
+                                                                    {doc.number ? (
+                                                                      doc.link ? (
+                                                                        <a
+                                                                          href={doc.link}
+                                                                          target="_blank"
+                                                                          rel="noopener noreferrer"
+                                                                          className="text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                                                                        >
+                                                                          {doc.number}
+                                                                        </a>
+                                                                      ) : (
+                                                                        <span className="text-ink">{doc.number}</span>
+                                                                      )
+                                                                    ) : (
+                                                                      '—'
+                                                                    )}
+                                                                  </td>
+                                                                  <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                                                                    {formatDate(doc.date)}
+                                                                  </td>
+                                                                  <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                                                                    {formatMoney(doc.amount)}
+                                                                  </td>
+                                                                  <td className={cn(tdClass, 'text-right')}>
+                                                                    {doc.status ? (
+                                                                      <Badge tone={statusTone(doc.status)}>
+                                                                        {statusLabel(doc.status)}
+                                                                      </Badge>
+                                                                    ) : (
+                                                                      '—'
+                                                                    )}
+                                                                  </td>
+                                                                </tr>
+                                                              ))}
+                                                            </tbody>
+                                                          </table>
+                                                        </div>
+                                                      </div>
+                                                    </td>
+                                                  </tr>
+                                                ) : null}
+                                              </Fragment>
+                                            );
+                                          })}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
               <div className="max-h-[420px] overflow-auto">
-                <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
+                <table className="w-full min-w-[1100px] table-fixed border-separate border-spacing-0 text-[12px]">
                   <colgroup>
                     <col style={{ width: '26%' }} />
+                    <col style={{ width: '6%' }} />
                     <col style={{ width: '8%' }} />
-                    <col style={{ width: '11%' }} />
-                    <col style={{ width: '11%' }} />
+                    <col style={{ width: '8%' }} />
+                    <col style={{ width: '9%' }} />
                     <col style={{ width: '16%' }} />
-                    <col style={{ width: '28%' }} />
+                    <col style={{ width: '13%' }} />
+                    <col style={{ width: '14%' }} />
                   </colgroup>
                   <thead>
                     <tr>
                       <SortableTh
-                        label="Договор"
+                        label="Работа / договор"
                         sortKey="contract"
                         sort={closingsSort.sort}
                         onSort={closingsSort.toggle}
-                        className={thClass}
+                        className={thClassWrap}
                       />
-                      <SortableTh label="Тип" sortKey="kind" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
-                      <SortableTh label="Номер" sortKey="number" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
-                      <SortableTh label="Дата" sortKey="date" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} />
-                      <SortableTh label="Сумма" sortKey="amount" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} alignRight />
-                      <SortableTh label="Статус" sortKey="status" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClass} alignRight />
+                      <SortableTh label="Тип" sortKey="kind" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClassWrap} />
+                      <SortableTh label="Номер" sortKey="number" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClassWrap} />
+                      <SortableTh label="Дата" sortKey="date" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClassWrap} />
+                      <SortableTh label="Дата договора" sortKey="contractDate" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClassWrap} />
+                      <th className={thClassWrap}>{counterpartyLabel}</th>
+                      <SortableTh label="Сумма" sortKey="amount" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClassWrap} alignRight />
+                      <SortableTh label="Статус" sortKey="status" sort={closingsSort.sort} onSort={closingsSort.toggle} className={thClassWrap} alignRight />
                     </tr>
                   </thead>
                   <tbody>
                     {displayedClosings.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-3 py-6 text-center text-xs text-muted">
+                        <td colSpan={8} className="px-3 py-6 text-center text-xs text-muted">
                           Нет документов выбранных типов
                         </td>
                       </tr>
@@ -1085,7 +1985,10 @@ export function EntityDrawer({
                         <tr key={doc.key} className="transition-colors hover:bg-surface-2/50">
                           <td className={tdClass}>
                             <div className="w-full truncate font-medium text-ink">
-                              {doc.contract}
+                              {doc.work || '—'}
+                            </div>
+                            <div className="mt-0.5 w-full truncate text-[10px] leading-tight text-muted">
+                              {doc.contract || '—'}
                             </div>
                           </td>
                           <td className={tdClass}>
@@ -1114,6 +2017,17 @@ export function EntityDrawer({
                           <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
                             {formatDate(doc.date)}
                           </td>
+                          <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                            {formatDate(doc.date)}
+                          </td>
+                          <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                            {formatDate(doc.contractDate)}
+                          </td>
+                          <td className={tdClass}>
+                            <div className="w-full truncate">
+                              {(kind === 'object' ? doc.contractor : doc.object) || '—'}
+                            </div>
+                          </td>
                           <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
                             {formatMoney(doc.amount)}
                           </td>
@@ -1130,6 +2044,7 @@ export function EntityDrawer({
                   </tbody>
                 </table>
               </div>
+              )}
             </>
           )}
         </CollapsibleStatsSection>

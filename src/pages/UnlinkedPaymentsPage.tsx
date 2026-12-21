@@ -17,11 +17,11 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { excludeCisObjects } from '../lib/cis';
 import { cn } from '../lib/cn';
-import { defaultExportName } from '../lib/excel';
+import { collectExportContext } from '../lib/exportShared';
+import { defaultExportName, type ExportMeta, type ExportRequestOptions } from '../lib/excel';
 import { formatDate, formatMoney, formatMoneyCompact, formatNumber } from '../lib/format';
 import { errorMessage, fetchOplatyCached } from '../data/source';
 import { useSortState, type SortState } from '../lib/sort';
-import { statusLabel, statusTone } from '../lib/status';
 import type { OplataRow } from '../types/qiurk';
 
 type PaymentSortKey = 'date' | 'amount' | 'purpose' | 'status' | 'contractor' | 'object';
@@ -52,6 +52,28 @@ function toUnlinkedRow(row: OplataRow, index: number): UnlinkedRow {
     object: row.object,
     search: `${row.date} ${row.purpose} ${row.status} ${row.contractor} ${row.object}`.toLowerCase(),
   };
+}
+
+function sortUnlinkedRows(
+  rows: readonly UnlinkedRow[],
+  sortState: { key: PaymentSortKey; desc: boolean },
+): UnlinkedRow[] {
+  const nextRows = [...rows];
+  const { key, desc } = sortState;
+  nextRows.sort((a, b) => {
+    let diff: number;
+    if (key === 'amount') {
+      diff = (a.amount ?? 0) - (b.amount ?? 0);
+    } else if (key === 'date') {
+      diff = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    } else {
+      const valueA = a[key] ?? '';
+      const valueB = b[key] ?? '';
+      diff = valueA.localeCompare(valueB, 'ru', { numeric: true });
+    }
+    return desc ? -diff : diff;
+  });
+  return nextRows;
 }
 
 interface UnlinkedTableProps {
@@ -107,8 +129,7 @@ function UnlinkedPaymentsTable({
         <colgroup>
           <col style={{ width: 96 }} />
           <col style={{ width: 150 }} />
-          <col style={{ width: 150 }} />
-          <col style={{ width: 120 }} />
+          <col style={{ width: 270 }} />
           <col style={{ width: 260 }} />
           <col style={{ width: 164 }} />
         </colgroup>
@@ -117,7 +138,6 @@ function UnlinkedPaymentsTable({
             <SortableTh label="Дата" sortKey="date" sort={sort} onSort={onSort} className={thClass} />
             <SortableTh label="Сумма" sortKey="amount" sort={sort} onSort={onSort} className={thClass} alignRight />
             <SortableTh label="Назначение" sortKey="purpose" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Статус" sortKey="status" sort={sort} onSort={onSort} className={thClass} />
             <SortableTh label="Подрядчик" sortKey="contractor" sort={sort} onSort={onSort} className={thClass} />
             <SortableTh label="Объект" sortKey="object" sort={sort} onSort={onSort} className={thClass} />
           </tr>
@@ -125,7 +145,7 @@ function UnlinkedPaymentsTable({
         <tbody>
           {paddingTop > 0 ? (
             <tr aria-hidden>
-              <td colSpan={6} className="h-0 p-0" style={{ height: paddingTop }} />
+              <td colSpan={5} className="h-0 p-0" style={{ height: paddingTop }} />
             </tr>
           ) : null}
 
@@ -148,13 +168,6 @@ function UnlinkedPaymentsTable({
                 </td>
                 <td className={tdClass}>
                   <div className="w-full truncate">{row.purpose || '—'}</div>
-                </td>
-                <td className={tdClass}>
-                  {row.status ? (
-                    <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
-                  ) : (
-                    '—'
-                  )}
                 </td>
                 <td className={tdClass}>
                   <Tooltip
@@ -223,7 +236,18 @@ export function UnlinkedPaymentsPage() {
   usePageTitle('Платежи вне реестра договоров');
 
   const [params, setParams] = useSearchParams();
-  const { related, relatedState, relatedError, excludeCis, ensureRelated } = useQiurkData();
+  const {
+    contracts,
+    contractsState,
+    error: contractsError,
+    related,
+    meta,
+    relatedState,
+    relatedError,
+    excludeCis,
+    ensureRelated,
+    reload,
+  } = useQiurkData();
 
   const [localOplaty, setLocalOplaty] = useState<OplataRow[] | null>(null);
   const [localState, setLocalState] = useState<'idle' | 'loading' | 'ready' | 'error'>(() =>
@@ -319,12 +343,19 @@ export function UnlinkedPaymentsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTerm, query]);
 
+  const registryIds = useMemo(
+    () => new Set(contracts.map((row) => row.idA).filter((id): id is number => id !== null)),
+    [contracts],
+  );
+
   const unlinked = useMemo<UnlinkedRow[]>(() => {
-    if (effectiveState !== 'ready' || !oplatyRows) return [];
-    let rows = oplatyRows.filter((row) => row.idA === null);
+    if (effectiveState !== 'ready' || !oplatyRows || contractsState !== 'ready') return [];
+    let rows = oplatyRows.filter(
+      (row) => row.idA === null || !registryIds.has(row.idA),
+    );
     if (excludeCis) rows = excludeCisObjects(rows);
     return rows.map(toUnlinkedRow);
-  }, [oplatyRows, effectiveState, excludeCis]);
+  }, [oplatyRows, effectiveState, contractsState, registryIds, excludeCis]);
 
   const contractorOptions = useMemo(
     () =>
@@ -362,24 +393,8 @@ export function UnlinkedPaymentsPage() {
   }, [unlinked, searchTerm, selectedObjects, selectedContractors, selectedPurposes]);
 
   const sort = useSortState<PaymentSortKey>('date', true);
-  const sorted = useMemo(() => {
-    const rows = [...filtered];
-    const { key, desc } = sort.sort;
-    rows.sort((a, b) => {
-      let diff: number;
-      if (key === 'amount') {
-        diff = (a.amount ?? 0) - (b.amount ?? 0);
-      } else if (key === 'date') {
-        diff = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-      } else {
-        const valueA = a[key] ?? '';
-        const valueB = b[key] ?? '';
-        diff = valueA.localeCompare(valueB, 'ru', { numeric: true });
-      }
-      return desc ? -diff : diff;
-    });
-    return rows;
-  }, [filtered, sort.sort]);
+  const sorted = useMemo(() => sortUnlinkedRows(filtered, sort.sort), [filtered, sort.sort]);
+  const sortedAll = useMemo(() => sortUnlinkedRows(unlinked, sort.sort), [unlinked, sort.sort]);
 
   const stats = useMemo(() => {
     let totalSum = 0;
@@ -422,7 +437,31 @@ export function UnlinkedPaymentsPage() {
     });
   };
 
-  const loading = effectiveState === 'idle' || effectiveState === 'loading';
+  const loading =
+    effectiveState === 'idle' ||
+    effectiveState === 'loading' ||
+    contractsState === 'loading';
+
+  if (contractsState === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="Реестр"
+          title="Платежи вне реестра договоров"
+          description="Платежи из реестра оплат по договорам, которые отсутствуют в реестре. Раздел содержит не относящиеся к стройке платежи 2025 года и допущенные ошибки по реквизитам договоров стройки."
+        />
+        <ErrorNotice
+          title="Данные договоров недоступны"
+          description={contractsError ?? undefined}
+          action={
+            <Button size="sm" onClick={reload}>
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   if (effectiveState === 'error') {
     return (
@@ -445,6 +484,49 @@ export function UnlinkedPaymentsPage() {
     );
   }
 
+  const buildExportMeta = (options: ExportRequestOptions): ExportMeta => {
+    const note = excludeCis ? 'Города CIS исключены из выгрузки' : undefined;
+    const source = options.scope === 'all' ? unlinked : filtered;
+    const contractorsSet = new Set<string>();
+    const objectsSet = new Set<string>();
+    for (const row of source) {
+      if (row.contractor) contractorsSet.add(row.contractor);
+      if (row.object) objectsSet.add(row.object);
+    }
+    const stats = [
+      { label: 'Платежей, шт.', value: formatNumber(source.length) },
+      { label: 'Подрядчиков, шт.', value: formatNumber(contractorsSet.size) },
+      { label: 'Объектов, шт.', value: formatNumber(objectsSet.size) },
+    ];
+    const context = collectExportContext(source);
+    if (options.scope === 'all') {
+      return {
+        title: 'Платежи вне реестра договоров',
+        subtitle: 'Все платежи (без фильтров)',
+        sourceDate: meta?.exportedAt,
+        note,
+        stats,
+        context,
+      };
+    }
+    const applied: string[] = [];
+    if (searchTerm.trim()) applied.push(`Поиск: «${searchTerm.trim()}»`);
+    if (selectedObjects.length > 0) applied.push(`Объект: ${selectedObjects.join(', ')}`);
+    if (selectedContractors.length > 0) {
+      applied.push(`Подрядчик: ${selectedContractors.join(', ')}`);
+    }
+    if (selectedPurposes.length > 0) applied.push(`Назначение: ${selectedPurposes.join(', ')}`);
+    return {
+      title: 'Платежи вне реестра договоров',
+      subtitle: 'Текущая выборка',
+      sourceDate: meta?.exportedAt,
+      filters: applied,
+      note,
+      stats,
+      context,
+    };
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -459,22 +541,23 @@ export function UnlinkedPaymentsPage() {
             <ExportActions
               defaultFileName={defaultExportName('Платежи_вне_реестра')}
               disabled={loading}
-              getSheets={() => [
+              availableScopes={['filtered', 'all']}
+              getMeta={buildExportMeta}
+              getSheets={({ scope }) => [
                 {
                   name: 'Платежи вне реестра',
+                  countLabel: 'Платежей',
                   columns: [
                     { header: 'Дата', format: 'date' },
                     { header: 'Сумма', format: 'money' },
                     { header: 'Назначение' },
-                    { header: 'Статус' },
                     { header: 'Подрядчик' },
-                    { header: 'Объект' },
+                    { header: 'Объект', noWrap: true },
                   ],
-                  rows: sorted.map((row) => [
+                  rows: (scope === 'all' ? sortedAll : sorted).map((row) => [
                     row.date,
                     row.amount,
                     row.purpose,
-                    row.status ? statusLabel(row.status) : '',
                     row.contractor,
                     row.object,
                   ]),

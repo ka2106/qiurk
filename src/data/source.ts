@@ -34,6 +34,20 @@ function rowsOf(payload: unknown, file: string): RawRow[] {
   return payload.filter((item): item is RawRow => Boolean(item) && typeof item === 'object');
 }
 
+export interface SnapshotInfo {
+  date: string;
+  exportedAt: string;
+  counts: Record<string, number>;
+}
+
+export interface SnapshotDataset {
+  date: string;
+  contracts: DogovorRow[];
+  related: RelatedData;
+  meta: QiurkMeta | null;
+  summary: QiurkSummary;
+}
+
 async function fetchJson(file: string, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(`${DATA_BASE}${file}`, { signal, cache: 'no-cache' });
 
@@ -42,6 +56,81 @@ async function fetchJson(file: string, signal?: AbortSignal): Promise<unknown> {
   }
 
   return response.json();
+}
+
+async function fetchSnapshotJson(
+  file: string,
+  snapshotDate: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const url = `${DATA_BASE}snapshots/${encodeURIComponent(snapshotDate)}/${file}.gz`;
+  const response = await fetch(url, { signal, cache: 'no-cache' });
+  if (!response.ok) {
+    throw new Error(`Не удалось загрузить снимок ${snapshotDate}/${file} (HTTP ${response.status})`);
+  }
+  // Некоторые статические серверы (Vite/nginx и т.п.) отдают .gz с
+  // Content-Encoding: gzip и браузер распаковывает файл сам.
+  const contentEncoding = response.headers.get('content-encoding') || '';
+  if (contentEncoding.toLowerCase().includes('gzip')) {
+    return response.json();
+  }
+  const buffer = await response.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  if (!isGzip) {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  if (typeof DecompressionStream === 'undefined' || typeof ReadableStream === 'undefined') {
+    throw new Error('Браузер не поддерживает чтение сжатых снимков данных');
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+  const decompressor = new DecompressionStream('gzip') as unknown as ReadableWritablePair<
+    Uint8Array,
+    Uint8Array
+  >;
+  const decompressed = stream.pipeThrough(decompressor);
+  return JSON.parse(await new Response(decompressed).text());
+}
+
+function fetchDataFile(
+  file: string,
+  snapshotDate: string | null | undefined,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  return snapshotDate ? fetchSnapshotJson(file, snapshotDate, signal) : fetchJson(file, signal);
+}
+
+export async function fetchSnapshotIndex(signal?: AbortSignal): Promise<SnapshotInfo[]> {
+  try {
+    const payload = await fetchJson('snapshots/index.json', signal);
+    if (!payload || typeof payload !== 'object') return [];
+    const list = (payload as { snapshots?: unknown }).snapshots;
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((item): SnapshotInfo | null => {
+        if (!item || typeof item !== 'object') return null;
+        const raw = item as RawRow;
+        const date = asString(raw.date);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+        const countsRaw = raw.counts && typeof raw.counts === 'object' ? (raw.counts as RawRow) : {};
+        const counts: Record<string, number> = {};
+        for (const [key, value] of Object.entries(countsRaw)) {
+          const parsed = asNumber(value);
+          if (parsed !== null) counts[key] = parsed;
+        }
+        return { date, exportedAt: asString(raw.exportedAt), counts };
+      })
+      .filter((item): item is SnapshotInfo => item !== null)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return [];
+  }
 }
 
 export function errorMessage(error: unknown): string {
@@ -243,66 +332,115 @@ export function normalizeSummary(payload: unknown): QiurkSummary {
   return raw as unknown as QiurkSummary;
 }
 
-export async function fetchSummary(signal?: AbortSignal): Promise<QiurkSummary> {
-  return normalizeSummary(await fetchJson('summary.json', signal));
+export async function fetchSummary(
+  signal?: AbortSignal,
+  snapshotDate?: string | null,
+): Promise<QiurkSummary> {
+  return normalizeSummary(await fetchDataFile('summary.json', snapshotDate, signal));
 }
 
-export async function fetchContracts(signal?: AbortSignal): Promise<DogovorRow[]> {
-  return normalizeContracts(await fetchJson('dogovory.json', signal));
+export async function fetchContracts(
+  signal?: AbortSignal,
+  snapshotDate?: string | null,
+): Promise<DogovorRow[]> {
+  return normalizeContracts(await fetchDataFile('dogovory.json', snapshotDate, signal));
 }
 
-export async function fetchMeta(signal?: AbortSignal): Promise<QiurkMeta | null> {
-  return normalizeMeta(await fetchJson('meta.json', signal));
+export async function fetchMeta(
+  signal?: AbortSignal,
+  snapshotDate?: string | null,
+): Promise<QiurkMeta | null> {
+  return normalizeMeta(await fetchDataFile('meta.json', snapshotDate, signal));
 }
 
-let ks2Promise: Promise<Ks2Row[]> | null = null;
-let updPromise: Promise<UpdRow[]> | null = null;
-let oplatyPromise: Promise<OplataRow[]> | null = null;
+interface RelatedCacheEntry {
+  ks2?: Promise<Ks2Row[]>;
+  upd?: Promise<UpdRow[]>;
+  oplaty?: Promise<OplataRow[]>;
+}
+
+const relatedCaches = new Map<string, RelatedCacheEntry>();
+
+function relatedCacheFor(snapshotDate?: string | null): RelatedCacheEntry {
+  const key = snapshotDate ?? 'current';
+  const existing = relatedCaches.get(key);
+  if (existing) return existing;
+  const entry: RelatedCacheEntry = {};
+  relatedCaches.set(key, entry);
+  return entry;
+}
 
 /** Сбрасывает кэш связанных файлов (например, при явной перезагрузке данных). */
 export function clearRelatedCache(): void {
-  ks2Promise = null;
-  updPromise = null;
-  oplatyPromise = null;
+  relatedCaches.clear();
 }
 
 /** Кэшированная загрузка только оплат. */
-export function fetchOplatyCached(): Promise<OplataRow[]> {
-  if (!oplatyPromise) {
-    oplatyPromise = fetchJson('oplaty.json')
+export function fetchOplatyCached(snapshotDate?: string | null): Promise<OplataRow[]> {
+  const cache = relatedCacheFor(snapshotDate);
+  if (!cache.oplaty) {
+    cache.oplaty = fetchDataFile('oplaty.json', snapshotDate)
       .then(normalizeOplaty)
       .catch((error: unknown) => {
-        oplatyPromise = null;
+        cache.oplaty = undefined;
         throw error;
       });
   }
-  return oplatyPromise;
+  return cache.oplaty;
 }
 
 /** Кэшированная загрузка только КС2 — для страницы «Закрытия» без ожидания оплат. */
-export function fetchKs2Cached(): Promise<Ks2Row[]> {
-  if (!ks2Promise) {
-    ks2Promise = fetchJson('ks2.json')
+export function fetchKs2Cached(snapshotDate?: string | null): Promise<Ks2Row[]> {
+  const cache = relatedCacheFor(snapshotDate);
+  if (!cache.ks2) {
+    cache.ks2 = fetchDataFile('ks2.json', snapshotDate)
       .then(normalizeKs2)
       .catch((error: unknown) => {
-        ks2Promise = null;
+        cache.ks2 = undefined;
         throw error;
       });
   }
-  return ks2Promise;
+  return cache.ks2;
 }
 
 /** Кэшированная загрузка только УПД — для страницы «Закрытия» без ожидания оплат. */
-export function fetchUpdCached(): Promise<UpdRow[]> {
-  if (!updPromise) {
-    updPromise = fetchJson('upd.json')
+export function fetchUpdCached(snapshotDate?: string | null): Promise<UpdRow[]> {
+  const cache = relatedCacheFor(snapshotDate);
+  if (!cache.upd) {
+    cache.upd = fetchDataFile('upd.json', snapshotDate)
       .then(normalizeUpd)
       .catch((error: unknown) => {
-        updPromise = null;
+        cache.upd = undefined;
         throw error;
       });
   }
-  return updPromise;
+  return cache.upd;
+}
+
+/** Полная загрузка снимка для страницы сравнения дат. */
+export async function fetchSnapshotDataset(
+  snapshotDate: string,
+  signal?: AbortSignal,
+): Promise<SnapshotDataset> {
+  const [dogovoryRaw, ks2Raw, updRaw, oplatyRaw, metaRaw, summaryRaw] = await Promise.all([
+    fetchSnapshotJson('dogovory.json', snapshotDate, signal),
+    fetchSnapshotJson('ks2.json', snapshotDate, signal),
+    fetchSnapshotJson('upd.json', snapshotDate, signal),
+    fetchSnapshotJson('oplaty.json', snapshotDate, signal),
+    fetchSnapshotJson('meta.json', snapshotDate, signal),
+    fetchSnapshotJson('summary.json', snapshotDate, signal),
+  ]);
+  return {
+    date: snapshotDate,
+    contracts: normalizeContracts(dogovoryRaw),
+    related: {
+      ks2: normalizeKs2(ks2Raw),
+      upd: normalizeUpd(updRaw),
+      oplaty: normalizeOplaty(oplatyRaw),
+    },
+    meta: normalizeMeta(metaRaw),
+    summary: normalizeSummary(summaryRaw),
+  };
 }
 
 export interface RelatedLoadResult {
@@ -312,12 +450,15 @@ export interface RelatedLoadResult {
 
 export const EMPTY_RELATED: RelatedData = { ks2: [], upd: [], oplaty: [] };
 
-export async function loadRelatedData(signal?: AbortSignal): Promise<RelatedLoadResult> {
+export async function loadRelatedData(
+  signal?: AbortSignal,
+  snapshotDate?: string | null,
+): Promise<RelatedLoadResult> {
   void signal;
   const [ks2, upd, oplaty] = await Promise.allSettled([
-    fetchKs2Cached(),
-    fetchUpdCached(),
-    fetchOplatyCached(),
+    fetchKs2Cached(snapshotDate),
+    fetchUpdCached(snapshotDate),
+    fetchOplatyCached(snapshotDate),
   ]);
 
   const data: RelatedData = { ...EMPTY_RELATED };

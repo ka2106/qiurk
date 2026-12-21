@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from './components/layout/AppShell';
+import { ToastProvider } from './components/ui/Toast';
 import { TooltipProvider } from './components/ui/Tooltip';
 import { QiurkDataProvider } from './hooks/QiurkDataProvider';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -31,6 +32,11 @@ const AnalyticsPage = lazy(async () => {
   return { default: module.AnalyticsPage };
 });
 
+const ComparePage = lazy(async () => {
+  const module = await import('./pages/ComparePage');
+  return { default: module.ComparePage };
+});
+
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
 const router = createBrowserRouter(
@@ -46,6 +52,7 @@ const router = createBrowserRouter(
         { path: 'entities', element: <EntitiesPage /> },
         { path: 'unlinked-payments', element: <UnlinkedPaymentsPage /> },
         { path: 'analytics', element: <AnalyticsPage /> },
+        { path: 'compare', element: <ComparePage /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },
@@ -57,7 +64,9 @@ export default function App() {
   return (
     <QiurkDataProvider>
       <TooltipProvider delayDuration={280} skipDelayDuration={120}>
-        <RouterProvider router={router} />
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
       </TooltipProvider>
     </QiurkDataProvider>
   );

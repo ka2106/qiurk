@@ -51,12 +51,62 @@ import { useQiurkData } from '../hooks/useQiurkData';
 import { useTableSettings } from '../hooks/useTableSettings';
 import { excludeCisObjects } from '../lib/cis';
 import { cn } from '../lib/cn';
-import { defaultExportName } from '../lib/excel';
+import { collectExportContext } from '../lib/exportShared';
+import { buildClosingTiles } from '../lib/sectionStats';
+import { defaultExportName, type ExportMeta, type ExportRequestOptions } from '../lib/excel';
 import { formatDate, formatMoney, formatMoneyCompact, formatNumber } from '../lib/format';
 import { buildReturnCardTarget, type ReturnCardTarget } from '../lib/returnCard';
 import { useSortState } from '../lib/sort';
 import { statusLabel } from '../lib/status';
 import type { Ks2Row, UpdRow } from '../types/qiurk';
+
+function sortClosingDocs(
+  rows: readonly ClosingDocRow[],
+  sortState: { key: ClosingSortKey; desc: boolean },
+): ClosingDocRow[] {
+  const nextRows = [...rows];
+  const { key, desc } = sortState;
+  nextRows.sort((a, b) => {
+    let diff: number;
+    if (key === 'amount') {
+      diff = (a.amount ?? 0) - (b.amount ?? 0);
+    } else if (key === 'date') {
+      diff = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    } else {
+      const valueA =
+        key === 'kind'
+          ? a.kind
+          : key === 'number'
+            ? a.number
+            : key === 'contract'
+              ? a.contract
+              : key === 'work'
+                ? a.work
+                : key === 'object'
+                  ? a.object
+                  : key === 'contractor'
+                    ? a.contractor
+                    : a.status;
+      const valueB =
+        key === 'kind'
+          ? b.kind
+          : key === 'number'
+            ? b.number
+            : key === 'contract'
+              ? b.contract
+              : key === 'work'
+                ? b.work
+                : key === 'object'
+                  ? b.object
+                  : key === 'contractor'
+                    ? b.contractor
+                    : b.status;
+      diff = valueA.localeCompare(valueB, 'ru', { numeric: true });
+    }
+    return desc ? -diff : diff;
+  });
+  return nextRows;
+}
 
 export function ClosingsPage() {
   usePageTitle('Закрытия');
@@ -67,6 +117,7 @@ export function ClosingsPage() {
   const {
     contracts,
     related,
+    meta,
     contractsState,
     relatedState,
     relatedError,
@@ -194,8 +245,16 @@ export function ClosingsPage() {
       ks2Rows = excludeCisObjects(ks2Rows);
       updRows = excludeCisObjects(updRows);
     }
-    return [...ks2Rows.map(docFromKs2), ...updRows.map(docFromUpd)];
-  }, [effectiveRelated, effectiveState, activeIds, excludeCis]);
+    const contractUrlByIdA = new Map(
+      contracts
+        .filter((row) => row.contractUrl)
+        .map((row) => [row.idA, row.contractUrl] as const),
+    );
+    const updDocs = updRows.map(docFromUpd).map((doc) =>
+      doc.link ? doc : { ...doc, link: contractUrlByIdA.get(doc.idA) ?? '' },
+    );
+    return [...ks2Rows.map(docFromKs2), ...updDocs];
+  }, [contracts, effectiveRelated, effectiveState, activeIds, excludeCis]);
 
   const objectOptions = useMemo(
     () =>
@@ -271,50 +330,8 @@ export function ClosingsPage() {
   }, [preStatusFiltered, selectedStatuses]);
 
   const sort = useSortState<ClosingSortKey>('date', true);
-  const sorted = useMemo(() => {
-    const rows = [...filtered];
-    const { key, desc } = sort.sort;
-    rows.sort((a, b) => {
-      let diff: number;
-      if (key === 'amount') {
-        diff = (a.amount ?? 0) - (b.amount ?? 0);
-      } else if (key === 'date') {
-        diff = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-      } else {
-        const valueA =
-          key === 'kind'
-            ? a.kind
-            : key === 'number'
-              ? a.number
-              : key === 'contract'
-                ? a.contract
-                : key === 'work'
-                  ? a.work
-                  : key === 'object'
-                    ? a.object
-                    : key === 'contractor'
-                      ? a.contractor
-                      : a.status;
-        const valueB =
-          key === 'kind'
-            ? b.kind
-            : key === 'number'
-              ? b.number
-              : key === 'contract'
-                ? b.contract
-                : key === 'work'
-                  ? b.work
-                  : key === 'object'
-                    ? b.object
-                    : key === 'contractor'
-                      ? b.contractor
-                      : b.status;
-        diff = valueA.localeCompare(valueB, 'ru', { numeric: true });
-      }
-      return desc ? -diff : diff;
-    });
-    return rows;
-  }, [filtered, sort.sort]);
+  const sorted = useMemo(() => sortClosingDocs(filtered, sort.sort), [filtered, sort.sort]);
+  const sortedAll = useMemo(() => sortClosingDocs(allDocs, sort.sort), [allDocs, sort.sort]);
 
   const stats = useMemo(() => {
     let totalSum = 0;
@@ -558,6 +575,57 @@ export function ClosingsPage() {
         ? buildReturnCardTarget('contractor', selectedContractors[0])
         : null);
 
+  const buildExportMeta = (options: ExportRequestOptions): ExportMeta => {
+    const note = excludeCis ? 'Города CIS исключены из выгрузки' : undefined;
+    const source = options.scope === 'all' ? allDocs : filtered;
+    const ks2Count = source.reduce((count, doc) => count + (doc.kind === 'КС2' ? 1 : 0), 0);
+    const stats = [
+      { label: 'Документов, шт.', value: formatNumber(source.length) },
+      { label: 'КС2, шт.', value: formatNumber(ks2Count) },
+      { label: 'УПД, шт.', value: formatNumber(source.length - ks2Count) },
+    ];
+    const context = collectExportContext(source);
+    if (options.scope === 'all') {
+      return {
+        title: 'Реестр закрытий',
+        subtitle: 'Все закрывающие документы (без фильтров)',
+        sourceDate: meta?.exportedAt,
+        note,
+        stats,
+        context,
+      };
+    }
+    const applied: string[] = [];
+    if (searchTerm.trim()) applied.push(`Поиск: «${searchTerm.trim()}»`);
+    if (kindFilter !== 'all') applied.push(`Тип: ${kindFilter === 'ks2' ? 'КС2' : 'УПД'}`);
+    if (selectedObjects.length > 0) applied.push(`Объект: ${selectedObjects.join(', ')}`);
+    if (selectedContractors.length > 0) {
+      applied.push(`Подрядчик: ${selectedContractors.join(', ')}`);
+    }
+    if (selectedStatuses.length > 0) applied.push(`Статус КС2: ${selectedStatuses.join(', ')}`);
+    if (dateFrom || dateTo) {
+      applied.push(
+        `Период: ${dateFrom ? formatDate(dateFrom) : '…'} — ${dateTo ? formatDate(dateTo) : '…'}`,
+      );
+    }
+    if (costFrom.trim() || costTo.trim()) {
+      applied.push(
+        `Сумма: ${costFrom.trim() ? `от ${formatCostFilter(costFrom)}` : ''}${
+          costTo.trim() ? ` до ${formatCostFilter(costTo)}` : ''
+        }`.trim(),
+      );
+    }
+    return {
+      title: 'Реестр закрытий',
+      subtitle: 'Текущая выборка',
+      sourceDate: meta?.exportedAt,
+      filters: applied,
+      note,
+      stats,
+      context,
+    };
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -581,33 +649,85 @@ export function ClosingsPage() {
             <ExportActions
               defaultFileName={defaultExportName('Закрытия')}
               disabled={relatedLoading}
-              getSheets={() => [
-                {
-                  name: 'Закрытия',
-                  columns: [
-                    { header: 'Тип' },
-                    { header: 'Номер' },
-                    { header: 'Дата', format: 'date' },
-                    { header: 'Договор' },
-                    { header: 'Вид работ' },
-                    { header: 'Объект' },
-                    { header: 'Подрядчик' },
-                    { header: 'Сумма', format: 'money' },
-                    { header: 'Статус' },
-                  ],
-                  rows: sorted.map((doc) => [
-                    doc.kind,
-                    { text: doc.number || '—', url: doc.link || undefined },
-                    doc.date,
-                    doc.contract,
-                    doc.work,
-                    doc.object,
-                    doc.contractor,
-                    doc.amount,
-                    doc.status ? statusLabel(doc.status) : '',
-                  ]),
-                },
-              ]}
+              availableScopes={['filtered', 'all']}
+              getMeta={buildExportMeta}
+              getSheets={({ scope }) => {
+                const source = scope === 'all' ? sortedAll : sorted;
+                const ks2Rows = source.filter((doc) => doc.kind === 'КС2');
+                const updRows = source.filter((doc) => doc.kind === 'УПД');
+                const baseColumns = [
+                  { header: 'Номер', defaultSelected: !hiddenColumns.has('number') },
+                  {
+                    header: 'Дата',
+                    format: 'date' as const,
+                    defaultSelected: !hiddenColumns.has('date'),
+                  },
+                  { header: 'Договор', defaultSelected: !hiddenColumns.has('contract') },
+                  { header: 'Вид работ', defaultSelected: !hiddenColumns.has('work') },
+                  {
+                    header: 'Объект',
+                    defaultSelected: !hiddenColumns.has('object'),
+                    noWrap: true,
+                  },
+                  { header: 'Подрядчик', defaultSelected: !hiddenColumns.has('contractor') },
+                  {
+                    header: 'Сумма',
+                    format: 'money' as const,
+                    defaultSelected: !hiddenColumns.has('amount'),
+                  },
+                ];
+                return [
+                  {
+                    name: 'КС2',
+                    countLabel: 'КС2',
+                    defaultSelected: true,
+                    stats: buildClosingTiles(
+                      ks2Rows.map((doc) => ({ status: doc.status, amount: doc.amount })),
+                      'КС2',
+                    ),
+                    columns: [
+                      ...baseColumns,
+                      {
+                        header: 'Статус',
+                        format: 'status' as const,
+                        defaultSelected: !hiddenColumns.has('status'),
+                      },
+                    ],
+                    rows: ks2Rows.map((doc) => [
+                      { text: doc.number || '—', url: doc.link || undefined },
+                      doc.date,
+                      doc.contract,
+                      doc.work,
+                      doc.object,
+                      doc.contractor,
+                      doc.amount,
+                      doc.status ? statusLabel(doc.status) : '',
+                    ]),
+                  },
+                  {
+                    name: 'УПД',
+                    countLabel: 'УПД',
+                    defaultSelected: true,
+                    stats: [
+                      { label: 'УПД, шт.', value: formatNumber(updRows.length) },
+                      {
+                        label: 'Сумма УПД',
+                        value: formatMoney(updRows.reduce((sum, doc) => sum + (doc.amount ?? 0), 0)),
+                      },
+                    ],
+                    columns: baseColumns,
+                    rows: updRows.map((doc) => [
+                      { text: doc.number || '—', url: doc.link || undefined },
+                      doc.date,
+                      doc.contract,
+                      doc.work,
+                      doc.object,
+                      doc.contractor,
+                      doc.amount,
+                    ]),
+                  },
+                ];
+              }}
             />
           </>
         }

@@ -118,7 +118,11 @@ export function docFromUpd(row: UpdRow): ClosingDocRow {
     date: row.dateUpd,
     amount: row.sumUpd,
     status: '',
-    link: row.linkUrl || extractLinks(row.payment)[0] || '',
+    link:
+      row.linkUrl ||
+      extractLinks(row.payment)[0] ||
+      extractLinks(row.contract)[0] ||
+      '',
     search: `${contract} ${row.object} ${row.contractor} ${row.work} ${row.updNum}`.toLowerCase(),
   };
 }
