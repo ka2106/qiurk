@@ -62,9 +62,9 @@ export function CollapsibleStatsSection({
   return (
     <section
       className={cn(
-        'overflow-hidden rounded-2xl border transition-all duration-150',
+        'overflow-hidden rounded-card border transition-colors duration-150',
         open
-          ? 'border-line bg-surface shadow-sm'
+          ? 'border-line bg-surface shadow-tile'
           : 'border-line/55 bg-surface-2/35 hover:border-line hover:bg-surface-2/55',
       )}
     >
@@ -80,7 +80,7 @@ export function CollapsibleStatsSection({
             <Icon size={16} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[12px] font-semibold tracking-[0.01em] text-ink-soft">
+            <span className="block text-xs font-semibold tracking-[0.01em] text-ink-soft">
               {title}
             </span>
             {loading ? (
@@ -99,13 +99,13 @@ export function CollapsibleStatsSection({
                     key={stat.label}
                     className="flex h-full min-h-[68px] min-w-0 flex-col justify-between gap-1 rounded-xl border border-line/70 bg-surface/80 px-3 py-2.5 text-left"
                   >
-                    <span className="block truncate text-[10.5px] font-medium uppercase leading-tight tracking-[0.06em] text-muted">
+                    <span className="block truncate text-meta font-medium uppercase leading-tight tracking-label text-muted">
                       {stat.label}
                     </span>
-                    <span className="block truncate whitespace-nowrap text-[14px] font-semibold leading-tight tabular-nums text-ink">
+                    <span className="block truncate whitespace-nowrap text-sm font-semibold leading-tight tabular-nums text-ink">
                       {stat.value}
                     </span>
-                    <span className="block truncate whitespace-nowrap text-[10px] leading-tight tabular-nums text-muted">
+                    <span className="block truncate whitespace-nowrap text-meta leading-tight tabular-nums text-muted">
                       {stat.hint ?? '\u00A0'}
                     </span>
                   </span>
@@ -122,7 +122,7 @@ export function CollapsibleStatsSection({
                 type="button"
                 onClick={onOpenExternal}
                 aria-label={openLabel ?? 'Открыть в отдельной таблице'}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-meta font-medium text-muted transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <ArrowUpRight size={14} />
                 <span className="hidden sm:inline">В реестр</span>

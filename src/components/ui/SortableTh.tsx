@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import type { SortState } from '../../lib/sort';
-import { Tooltip } from './Tooltip';
 
 export interface SortableThProps<K extends string> {
   label: ReactNode;
@@ -22,33 +21,32 @@ export function SortableTh<K extends string>({
   alignRight = false,
 }: SortableThProps<K>) {
   const active = sort.key === sortKey;
+  const labelText = typeof label === 'string' ? label : '';
 
   return (
     <th
       className={cn(className, alignRight && 'text-right')}
       aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
     >
-      <Tooltip content={`Сортировать: ${typeof label === 'string' ? label : ''}`}>
-        <button
-          type="button"
-          onClick={() => onSort(sortKey)}
-          aria-label={`Сортировать: ${typeof label === 'string' ? label : ''}`}
-          className={cn(
-            'inline-flex w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.06em] transition-colors hover:text-ink',
-            alignRight && 'justify-end',
-            active ? 'text-accent' : 'text-muted',
-          )}
-        >
-          {label}
-          {active ? (
-            sort.desc ? (
-              <ChevronDown size={12} className="shrink-0" />
-            ) : (
-              <ChevronUp size={12} className="shrink-0" />
-            )
-          ) : null}
-        </button>
-      </Tooltip>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        aria-label={labelText ? `Сортировать: ${labelText}` : undefined}
+        className={cn(
+          'inline-flex w-full items-center gap-1 text-meta font-semibold uppercase tracking-label transition-colors hover:text-ink',
+          alignRight && 'justify-end',
+          active ? 'text-accent' : 'text-muted',
+        )}
+      >
+        {label}
+        {active ? (
+          sort.desc ? (
+            <ChevronDown size={13} className="shrink-0" />
+          ) : (
+            <ChevronUp size={13} className="shrink-0" />
+          )
+        ) : null}
+      </button>
     </th>
   );
 }

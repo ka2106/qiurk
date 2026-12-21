@@ -49,7 +49,7 @@ function DiffCount({ count, tone }: { count: number; tone: 'success' | 'danger' 
         : 'bg-warning-soft text-warning';
   const sign = tone === 'success' ? '+' : tone === 'danger' ? '−' : '~';
   return (
-    <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-medium', toneClass)}>
+    <span className={cn('rounded-full px-2 py-0.5 text-meta font-medium', toneClass)}>
       {sign} {formatNumber(count)}
     </span>
   );
@@ -71,7 +71,7 @@ function ChangeGroup({
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface-2/25">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
-        <p className="text-[11.5px] font-semibold text-ink">{title}</p>
+        <p className="text-xs font-semibold text-ink">{title}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <DiffCount count={diff.added.length} tone="success" />
           <DiffCount count={diff.removed.length} tone="danger" />
@@ -86,7 +86,7 @@ function ChangeGroup({
                 <p className="min-w-0 break-words font-medium text-ink">{item.title}</p>
                 <span
                   className={cn(
-                    'shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-medium',
+                    'shrink-0 rounded-full px-2 py-0.5 text-meta font-medium',
                     KIND_BADGE[kind],
                   )}
                 >
@@ -94,13 +94,13 @@ function ChangeGroup({
                 </span>
               </div>
               {item.detail ? (
-                <p className="mt-0.5 break-words text-[11px] text-muted">{item.detail}</p>
+                <p className="mt-0.5 break-words text-meta text-muted">{item.detail}</p>
               ) : null}
               {item.before ? (
-                <p className="mt-1 break-words text-[11px] text-muted">Было: {item.before}</p>
+                <p className="mt-1 break-words text-meta text-muted">Было: {item.before}</p>
               ) : null}
               {item.after ? (
-                <p className="mt-0.5 break-words text-[11px] text-ink-soft">
+                <p className="mt-0.5 break-words text-meta text-ink-soft">
                   Стало: {item.after}
                 </p>
               ) : null}
@@ -110,7 +110,7 @@ function ChangeGroup({
             onOpenContract && item.idA !== null && item.idA !== undefined,
           );
           return (
-            <li key={key} className="text-[11.5px]">
+            <li key={key} className="text-xs">
               {clickable ? (
                 <button
                   type="button"
@@ -128,7 +128,7 @@ function ChangeGroup({
         })}
       </ul>
       {entries.length > MAX_ITEMS ? (
-        <p className="border-t border-line/60 px-3 py-1.5 text-[10.5px] text-muted">
+        <p className="border-t border-line/60 px-3 py-1.5 text-meta text-muted">
           Показаны первые {MAX_ITEMS} из {formatNumber(entries.length)}
         </p>
       ) : null}
@@ -151,7 +151,7 @@ export function CardSnapshotChanges({
 
   return (
     <div className="mt-3 border-t border-line/70 pt-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+      <p className="text-meta font-semibold uppercase tracking-label text-muted">
         Изменения по карточке
       </p>
       <div className="mt-2 space-y-2">

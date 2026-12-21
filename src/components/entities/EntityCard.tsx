@@ -21,13 +21,13 @@ export function EntityCard({
   const entityLabel = kind === 'object' ? 'объекта' : 'подрядчика';
 
   return (
-    <Card className="flex flex-col gap-3 p-4 transition-shadow hover:shadow-pop">
+    <Card className="flex flex-col gap-3 p-4 transition-colors hover:border-accent/40">
       <div className="flex items-start justify-between gap-2">
         <Tooltip content={`Открыть карточку ${entityLabel}: ${row.name}`}>
           <button
             type="button"
             onClick={() => onOpen(row.name)}
-            className="min-w-0 truncate text-left text-[14px] font-semibold text-ink transition-colors hover:text-accent hover:underline"
+            className="min-w-0 truncate text-left text-sm font-semibold text-ink transition-colors hover:text-accent hover:underline"
           >
             {row.name}
           </button>
@@ -38,11 +38,11 @@ export function EntityCard({
       </div>
 
       <div>
-        <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
+        <p className="text-meta font-medium uppercase tracking-label text-muted">
           Сумма договоров
         </p>
         <Tooltip content={formatMoney(row.cost)}>
-          <p className="mt-0.5 w-fit text-[19px] font-semibold leading-tight tabular-nums text-ink">
+          <p className="mt-0.5 w-fit text-metric font-semibold leading-tight tabular-nums text-ink">
             {formatMoneyCompact(row.cost)}
           </p>
         </Tooltip>
@@ -50,7 +50,7 @@ export function EntityCard({
 
       <div className="space-y-2.5">
         <div>
-          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+          <div className="flex items-baseline justify-between gap-2 text-meta">
             <span className="text-muted">Оплачено</span>
             <Tooltip content={formatMoney(row.paid)}>
               <span className="truncate tabular-nums text-ink-soft">
@@ -61,7 +61,7 @@ export function EntityCard({
           <Meter value={row.paidShare} className="mt-1" />
         </div>
         <div>
-          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+          <div className="flex items-baseline justify-between gap-2 text-meta">
             <span className="text-muted">Закрыто</span>
             <Tooltip
               content={`${formatMoney(row.closedSum)} · ${formatPercent(row.closureShare)} от оплат`}
@@ -75,7 +75,7 @@ export function EntityCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-[12px]">
+      <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-xs">
         <span className="text-muted">
           Дебиторка{' '}
           <Tooltip content={formatMoney(row.remainder)}>
@@ -92,7 +92,7 @@ export function EntityCard({
         <Tooltip content={`Открыть договоры ${entityLabel}: ${row.name}`}>
           <Link
             to={contractsLink(kind, row.name)}
-            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-accent transition-colors hover:underline"
+            className="inline-flex shrink-0 items-center gap-0.5 text-meta font-medium text-accent transition-colors hover:underline"
           >
             Договоры
             <ChevronRight size={12} />

@@ -110,9 +110,11 @@ export function formatDelta(metric: CompareMetric): string {
   return `${sign}${formatMetric(absolute, metric.format)}`;
 }
 
-export function metricDeltaClass(delta: number): string {
-  if (delta > 0) return 'text-success';
-  if (delta < 0) return 'text-danger';
+export function metricDeltaClass(delta: number, invert = false): string {
+  const good = invert ? delta < 0 : delta > 0;
+  const bad = invert ? delta > 0 : delta < 0;
+  if (good) return 'text-success';
+  if (bad) return 'text-danger';
   return 'text-muted';
 }
 

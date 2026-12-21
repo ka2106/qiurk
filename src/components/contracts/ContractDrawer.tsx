@@ -30,9 +30,9 @@ import {
 import { useCardSnapshot } from './cardSnapshotContext';
 import { SortableTh } from '../ui/SortableTh';
 
-const tableClass = 'w-full table-fixed border-separate border-spacing-0 text-[12px]';
+const tableClass = 'w-full table-fixed border-separate border-spacing-0 text-xs';
 const thClass =
-  'whitespace-nowrap border-b border-line bg-surface-2/70 px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.06em] text-muted';
+  'whitespace-nowrap border-b border-line bg-surface-2/70 px-2 py-2 text-left text-meta font-semibold uppercase tracking-label text-muted';
 const tdClass = 'border-b border-line/60 px-2 py-2 align-top text-ink-soft';
 
 function sumOf<T>(rows: T[], getValue: (row: T) => number | null): number {
@@ -53,8 +53,8 @@ function sortByDateAsc<T>(rows: T[], getDate: (row: T) => string): T[] {
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[92px_1fr] gap-2.5 py-1.5 sm:grid-cols-[150px_1fr] sm:gap-3">
-      <dt className="text-[11px] uppercase tracking-[0.06em] text-muted">{label}</dt>
-      <dd className="min-w-0 break-words text-[13px] text-ink">{children}</dd>
+      <dt className="text-meta uppercase tracking-label text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-control text-ink">{children}</dd>
     </div>
   );
 }
@@ -502,14 +502,14 @@ function ContractDrawerContent({
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={statusTone(current.statusA)}>{statusLabel(current.statusA)}</Badge>
             {current.statusWork ? <Badge>{current.statusWork}</Badge> : null}
-            <span className="text-[11px] text-muted">
+            <span className="text-meta text-muted">
               Документов по договору: {formatNumber(contractRows.length)}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <MoneyTile label="Стоимость" value={formatMoney(current.cost)} />
-            <MoneyTile label="Оплачено" value={formatMoney(current.paid)} tone="text-accent" />
+            <MoneyTile label="Оплачено" value={formatMoney(current.paid)} />
             <MoneyTile
               label="Закрыто"
               value={loading ? '…' : formatMoney(closedSum)}
@@ -602,7 +602,7 @@ function ContractDrawerContent({
           <CollapsibleStatsSection
             title="Оплаты"
             icon={Banknote}
-            tone="bg-warning-soft text-warning"
+            tone="bg-accent-soft text-accent"
             stats={oplatyStats}
             loading={loading}
             empty={oplatyRows.length === 0}
@@ -650,7 +650,7 @@ function ContractDrawerContent({
           <CollapsibleStatsSection
             title="КС2"
             icon={ClipboardList}
-            tone="bg-info-soft text-info"
+            tone="bg-accent-soft text-accent"
             stats={ks2Stats}
             loading={loading}
             empty={ks2Rows.length === 0}
@@ -736,7 +736,7 @@ function ContractDrawerContent({
           <CollapsibleStatsSection
             title="УПД"
             icon={FileCheck2}
-            tone="bg-success-soft text-success"
+            tone="bg-accent-soft text-accent"
             stats={updStats}
             loading={loading}
             empty={updRows.length === 0}

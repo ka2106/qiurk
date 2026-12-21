@@ -229,7 +229,7 @@ export function CardSnapshotToolbar() {
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-2/30 px-3 py-2">
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
+      <span className="inline-flex items-center gap-1.5 text-meta font-medium text-muted">
         <CalendarDays size={14} />
         Значения карточки на
       </span>
@@ -244,7 +244,7 @@ export function CardSnapshotToolbar() {
         formatValue={(date) => formatSnapshotDate(date, latestDate)}
         ariaLabel="Дата значений в карточке"
         className="w-[132px]"
-        triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+        triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-meta font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
       />
 
       {snapshot.dates.length > 1 ? (
@@ -252,13 +252,13 @@ export function CardSnapshotToolbar() {
           <button
             type="button"
             onClick={() => snapshot.setCompareDate(suggestedCompare)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[11px] font-medium text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-meta font-medium text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <ArrowLeftRight size={13} />
             Сравнить с датой
           </button>
         ) : snapshot.date ? (
-          <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+          <span className="inline-flex flex-wrap items-center gap-1.5 text-meta text-muted">
             {snapshot.date <= snapshot.compareDate ? (
               <>
                 <span>Значения карточки на</span>
@@ -273,7 +273,7 @@ export function CardSnapshotToolbar() {
                   formatValue={(date) => formatSnapshotDate(date, latestDate)}
                   ariaLabel="Дата значений в карточке"
                   className="w-[132px]"
-                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-meta font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
                 />
                 <ArrowRight size={13} />
                 <span>Сравнить с</span>
@@ -288,7 +288,7 @@ export function CardSnapshotToolbar() {
                   formatValue={(date) => formatSnapshotDate(date, latestDate)}
                   ariaLabel="Дата для сравнения"
                   className="w-[132px]"
-                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-meta font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
                 />
               </>
             ) : (
@@ -305,7 +305,7 @@ export function CardSnapshotToolbar() {
                   formatValue={(date) => formatSnapshotDate(date, latestDate)}
                   ariaLabel="Дата для сравнения"
                   className="w-[132px]"
-                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-meta font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
                 />
                 <ArrowRight size={13} />
                 <span>Значения карточки на</span>
@@ -320,7 +320,7 @@ export function CardSnapshotToolbar() {
                   formatValue={(date) => formatSnapshotDate(date, latestDate)}
                   ariaLabel="Дата значений в карточке"
                   className="w-[132px]"
-                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-meta font-medium text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
                 />
               </>
             )}
@@ -337,16 +337,16 @@ export function CardSnapshotToolbar() {
       ) : null}
 
       {snapshot.loading ? (
-        <span className="text-[10.5px] text-muted">Загрузка снимка…</span>
+        <span className="text-meta text-muted">Загрузка снимка…</span>
       ) : null}
       {snapshot.compareLoading ? (
-        <span className="text-[10.5px] text-muted">Загрузка даты сравнения…</span>
+        <span className="text-meta text-muted">Загрузка даты сравнения…</span>
       ) : null}
       {snapshot.error ? (
-        <span className="text-[10.5px] text-danger">{snapshot.error}</span>
+        <span className="text-meta text-danger">{snapshot.error}</span>
       ) : null}
       {snapshot.compareError ? (
-        <span className="text-[10.5px] text-danger">{snapshot.compareError}</span>
+        <span className="text-meta text-danger">{snapshot.compareError}</span>
       ) : null}
     </div>
   );
@@ -401,15 +401,15 @@ export function CardSnapshotComparison({
   return (
     <div className="mb-4 rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+        <p className="text-meta font-semibold uppercase tracking-label text-muted">
           Сравнение с датой
         </p>
-        <p className="text-[11px] text-muted">
+        <p className="text-meta text-muted">
           {formatSnapshotDate(olderDate, latestDate)} → {formatSnapshotDate(newerDate, latestDate)}
         </p>
       </div>
       {!hasChanges && !hasDetailedChanges ? (
-        <p className="mt-2 text-[12px] text-muted">
+        <p className="mt-2 text-xs text-muted">
           Показатели и записи карточки не изменились.
         </p>
       ) : (
@@ -425,15 +425,15 @@ export function CardSnapshotComparison({
                     key={metric.key}
                     className="rounded-lg border border-line bg-surface-2/30 px-2.5 py-2"
                   >
-                    <p className="truncate text-[9.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+                    <p className="truncate text-meta font-semibold uppercase tracking-label text-muted">
                       {metric.label}
                     </p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-ink">
+                    <p className="mt-0.5 text-control font-semibold tabular-nums text-ink">
                       {formatMetricValue(metric, compareValue)}
                     </p>
                     <p
                       className={cn(
-                        'mt-0.5 text-[10.5px] tabular-nums',
+                        'mt-0.5 text-meta tabular-nums',
                         metricDeltaTone(delta),
                       )}
                     >
@@ -448,7 +448,7 @@ export function CardSnapshotComparison({
               })}
             </div>
           ) : (
-            <p className="mt-2 text-[12px] text-muted">Показатели карточки не изменились.</p>
+            <p className="mt-2 text-xs text-muted">Показатели карточки не изменились.</p>
           )}
           {hasDetailedChanges && changes ? (
             <CardSnapshotChanges changes={changes} onOpenContract={onOpenContract} />

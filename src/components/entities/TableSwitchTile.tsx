@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { ChevronDown } from 'lucide-react';
+import { Table2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { formatNumber } from '../../lib/format';
 import {
@@ -46,14 +46,11 @@ export function TableSwitchTile({
           <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>{label}</span>
         </span>
         <span className={tileValueClass}>{formatNumber(value)}</span>
-        <span className={tileHintClass}>{active ? 'таблица открыта' : 'открыть таблицу'}</span>
+        <span className={tileHintClass}>{active ? 'Скрыть таблицу' : 'Открыть таблицу'}</span>
       </span>
-      <ChevronDown
-        size={15}
-        className={cn(
-          'mt-0.5 shrink-0 text-muted transition-transform duration-150 group-hover:text-accent',
-          active && 'rotate-180 text-accent',
-        )}
+      <Table2
+        size={16}
+        className={cn('mt-2 shrink-0 text-muted', active && 'text-accent')}
       />
     </button>
   );

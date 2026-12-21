@@ -22,7 +22,7 @@ export function Tooltip({
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className="pop-in z-[70] max-w-[min(90vw,460px)] truncate whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium leading-4 text-ink outline-none"
+          className="pop-in z-[70] max-w-[min(90vw,460px)] whitespace-normal break-words rounded-lg border border-line bg-surface px-2.5 py-1.5 text-left text-meta font-medium leading-4 text-ink outline-none"
         >
           {content}
         </TooltipPrimitive.Content>

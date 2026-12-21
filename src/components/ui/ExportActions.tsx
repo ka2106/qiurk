@@ -392,11 +392,11 @@ export function ExportActions({
 
       <Dialog.Root open={mode !== null} onOpenChange={closeDialog}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] animate-fade-in bg-[#060a12]/50 backdrop-blur-[2px]" />
+          <Dialog.Overlay className="fixed inset-0 z-[60] animate-fade-in bg-scrim backdrop-blur-[2px]" />
           <Dialog.Content
             aria-describedby={undefined}
             className={cn(
-              'pop-in fixed left-1/2 top-1/2 z-[61] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-surface p-4 shadow-pop outline-none sm:p-5',
+              'pop-in fixed left-1/2 top-1/2 z-[61] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 rounded-card border border-line bg-surface p-4 shadow-pop outline-none sm:p-5',
               showPreview
                 ? 'w-[min(96vw,1000px)] overflow-hidden'
                 : 'w-[min(94vw,560px)] overflow-y-auto',
@@ -406,18 +406,18 @@ export function ExportActions({
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Dialog.Title className="text-[15px] font-semibold text-ink">
+                    <Dialog.Title className="text-title font-semibold text-ink">
                       Предпросмотр PDF
                     </Dialog.Title>
-                    <p className="mt-0.5 truncate text-[11px] text-muted">{pdfFileName}</p>
+                    <p className="mt-0.5 truncate text-meta text-muted">{pdfFileName}</p>
                   </div>
                   <Dialog.Close asChild>
                     <button
                       type="button"
                       aria-label="Закрыть окно экспорта"
-                      className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
                     >
-                      <X size={15} />
+                      <X size={16} />
                     </button>
                   </Dialog.Close>
                 </div>
@@ -443,10 +443,10 @@ export function ExportActions({
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Dialog.Title className="text-[15px] font-semibold text-ink">
+                    <Dialog.Title className="text-title font-semibold text-ink">
                       {isExcel ? 'Экспорт в Excel' : 'Экспорт в PDF'}
                     </Dialog.Title>
-                    <p className="mt-0.5 text-[11px] leading-4 text-muted">
+                    <p className="mt-0.5 text-meta leading-4 text-muted">
                       {isExcel
                         ? 'Книга .xlsx: таблица с фильтрами, итогами и статистикой; шрифт Arial Narrow 11.'
                         : 'Печатный PDF на pdfmake: колонтитулы, нумерация страниц, повтор шапки таблицы и предпросмотр.'}
@@ -456,15 +456,15 @@ export function ExportActions({
                     <button
                       type="button"
                       aria-label="Закрыть окно экспорта"
-                      className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
                     >
-                      <X size={15} />
+                      <X size={16} />
                     </button>
                   </Dialog.Close>
                 </div>
 
                 <label className="mt-4 flex flex-col gap-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                  <span className="text-meta font-semibold uppercase tracking-label text-muted">
                     Имя файла
                   </span>
                   <div className="relative">
@@ -472,10 +472,10 @@ export function ExportActions({
                       value={fileName}
                       onChange={(event) => setFileName(event.target.value)}
                       aria-label="Имя файла"
-                      className={cn(controlClass, 'h-10 pr-16 text-[13px]')}
+                      className={cn(controlClass, 'h-10 pr-16 text-control')}
                       autoFocus
                     />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted">
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-meta text-muted">
                       {isExcel ? '.xlsx' : '.pdf'}
                     </span>
                   </div>
@@ -483,7 +483,7 @@ export function ExportActions({
 
                 {supportsAllScope ? (
                   <div className="mt-3 flex flex-col gap-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                    <span className="text-meta font-semibold uppercase tracking-label text-muted">
                       Объём данных
                     </span>
                     <SegmentedControl<ExportScope>
@@ -495,7 +495,7 @@ export function ExportActions({
                         { value: 'all', label: 'Все данные' },
                       ]}
                     />
-                    <span className="text-[10px] leading-4 text-muted">
+                    <span className="text-meta leading-4 text-muted">
                       {scope === 'all'
                         ? 'Без учёта фильтров и поиска — будут выгружены все записи раздела.'
                         : 'С учётом текущих фильтров, поиска и сортировки.'}
@@ -505,14 +505,14 @@ export function ExportActions({
 
                 {sectionCatalog.length > 1 ? (
                   <div className="mt-3">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                    <span className="text-meta font-semibold uppercase tracking-label text-muted">
                       Разделы
                     </span>
                     <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface-2/25 p-2 sm:grid-cols-3">
                       {sectionCatalog.map((section) => (
                         <label
                           key={section.key}
-                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:bg-surface-2"
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink-soft transition-colors hover:bg-surface-2"
                         >
                           <input
                             type="checkbox"
@@ -533,7 +533,7 @@ export function ExportActions({
                       type="button"
                       onClick={() => setColumnsOpen((value) => !value)}
                       aria-expanded={columnsOpen}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-left text-[12px] text-ink-soft transition-colors hover:bg-surface-2"
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-left text-xs text-ink-soft transition-colors hover:bg-surface-2"
                     >
                       <span className="flex items-center gap-2">
                         <Settings2 size={14} className="text-accent" />
@@ -553,14 +553,14 @@ export function ExportActions({
                           <button
                             type="button"
                             onClick={() => setAllColumns(true)}
-                            className="rounded-md px-2 py-1 text-[10.5px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                            className="rounded-md px-2 py-1 text-meta font-medium text-accent transition-colors hover:bg-accent-soft"
                           >
                             Выбрать все
                           </button>
                           <button
                             type="button"
                             onClick={() => setAllColumns(false)}
-                            className="rounded-md px-2 py-1 text-[10.5px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                            className="rounded-md px-2 py-1 text-meta font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
                           >
                             Снять все
                           </button>
@@ -569,7 +569,7 @@ export function ExportActions({
                           {sheetNamesInCatalog.map((sheetName) => (
                             <div key={sheetName}>
                               {sheetNamesInCatalog.length > 1 ? (
-                                <div className="px-2 py-1 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+                                <div className="px-2 py-1 text-meta font-semibold uppercase tracking-label text-muted">
                                   {sheetName}
                                 </div>
                               ) : null}
@@ -579,7 +579,7 @@ export function ExportActions({
                                   .map((option) => (
                                     <label
                                       key={option.key}
-                                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:bg-surface-2"
+                                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink-soft transition-colors hover:bg-surface-2"
                                     >
                                       <input
                                         type="checkbox"
@@ -599,7 +599,7 @@ export function ExportActions({
                   </div>
                 ) : null}
 
-                <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-[12px] text-ink-soft">
+                <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-xs text-ink-soft">
                   <input
                     type="checkbox"
                     checked={settings.includeLinks}
@@ -608,7 +608,7 @@ export function ExportActions({
                   />
                   <span>
                     Кликабельные ссылки
-                    <span className="block text-[10.5px] leading-4 text-muted">
+                    <span className="block text-meta leading-4 text-muted">
                       Договоры и номера документов станут гиперссылками
                     </span>
                   </span>
@@ -616,7 +616,7 @@ export function ExportActions({
 
                 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {isExcel ? (
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-[12px] text-ink-soft">
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-xs text-ink-soft">
                       <input
                         type="checkbox"
                         checked={settings.includeStats}
@@ -625,13 +625,13 @@ export function ExportActions({
                       />
                       <span>
                         Статистика (количество)
-                        <span className="block text-[10.5px] leading-4 text-muted">
+                        <span className="block text-meta leading-4 text-muted">
                           Договоры, подрядчики, объекты — шт.
                         </span>
                       </span>
                     </label>
                   ) : (
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-[12px] text-ink-soft">
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-xs text-ink-soft">
                       <input
                         type="checkbox"
                         checked={settings.includeSummary}
@@ -640,13 +640,13 @@ export function ExportActions({
                       />
                       <span>
                         Титульный блок и сводка
-                        <span className="block text-[10.5px] leading-4 text-muted">
+                        <span className="block text-meta leading-4 text-muted">
                           Название, даты, фильтры и KPI
                         </span>
                       </span>
                     </label>
                   )}
-                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-[12px] text-ink-soft">
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-xs text-ink-soft">
                     <input
                       type="checkbox"
                       checked={settings.includeTotals}
@@ -655,7 +655,7 @@ export function ExportActions({
                     />
                     <span>
                       Строка итогов
-                      <span className="block text-[10.5px] leading-4 text-muted">
+                      <span className="block text-meta leading-4 text-muted">
                         Суммы по денежным и числовым колонкам
                       </span>
                     </span>
@@ -663,7 +663,7 @@ export function ExportActions({
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                  <span className="text-meta font-semibold uppercase tracking-label text-muted">
                     Ориентация
                   </span>
                   <SegmentedControl<ExportOrientation>
@@ -676,7 +676,7 @@ export function ExportActions({
 
                 {busy ? (
                   <div className="mt-3 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-soft">
+                    <div className="flex items-center justify-between gap-2 text-meta text-ink-soft">
                       <span>{isExcel ? 'Формируем книгу Excel…' : 'Формируем PDF…'}</span>
                       <span className="tabular-nums text-muted">{progressPercent}%</span>
                     </div>
@@ -697,7 +697,7 @@ export function ExportActions({
                 ) : null}
 
                 {error ? (
-                  <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11px] text-danger">
+                  <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-meta text-danger">
                     {error}
                   </p>
                 ) : null}

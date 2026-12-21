@@ -12,14 +12,16 @@ import {
   useTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin, MousePointerClick } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, ChevronUp, MapPin } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { TableSettings } from '../../hooks/useTableSettings';
 import type { DogovorRow } from '../../types/qiurk';
 import { cn } from '../../lib/cn';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
 import { extractLinks, stripLinks } from '../../lib/links';
 import { EmptyState } from '../ui/Feedback';
+import { TableFooter } from '../ui/TableFooter';
+import { tableHeadCellClass } from '../ui/tableStyles';
 import { Tooltip } from '../ui/Tooltip';
 
 const features = tableFeatures({
@@ -65,7 +67,7 @@ function createColumns(
                 onOpen(row.idA, row.idH);
               }}
               onKeyDown={(event) => event.stopPropagation()}
-              className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex items-center rounded-md border border-line/70 bg-surface-2/80 px-2 py-1 font-mono text-meta font-medium tabular-nums text-muted transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               {info.getValue()}
             </button>
@@ -102,7 +104,7 @@ function createColumns(
                 }}
                 onKeyDown={(event) => event.stopPropagation()}
                 className={cn(
-                  'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12px] font-semibold transition-colors hover:text-accent',
+                  'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs font-semibold transition-colors hover:text-accent',
                   activeFilter ? 'text-accent' : 'text-ink',
                 )}
               >
@@ -121,9 +123,9 @@ function createColumns(
                   onOpenObject(value);
                 }}
                 onKeyDown={(event) => event.stopPropagation()}
-                className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
               >
-                <MapPin size={13} />
+                <MapPin size={14} />
               </button>
             </Tooltip>
           </div>
@@ -133,7 +135,7 @@ function createColumns(
     columnHelper.accessor('work', {
       header: 'Работа',
       cell: (info) => (
-        <div className="truncate text-[12px] leading-5 text-ink-soft">
+        <div className="truncate text-xs leading-5 text-ink-soft">
           {info.getValue() || '—'}
         </div>
       ),
@@ -167,7 +169,7 @@ function createColumns(
                 }}
                 onKeyDown={(event) => event.stopPropagation()}
                 className={cn(
-                  'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12px] leading-5 transition-colors hover:text-accent',
+                  'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs leading-5 transition-colors hover:text-accent',
                   activeFilter ? 'text-accent' : 'text-ink-soft',
                 )}
               >
@@ -186,9 +188,9 @@ function createColumns(
                   onOpenContractor(value);
                 }}
                 onKeyDown={(event) => event.stopPropagation()}
-                className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40"
               >
-                <Building2 size={13} />
+                <Building2 size={14} />
               </button>
             </Tooltip>
           </div>
@@ -209,7 +211,7 @@ function createColumns(
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
-              className="block truncate text-[12px] font-medium text-accent underline decoration-accent/35 underline-offset-2 transition-colors hover:text-accent-hover hover:decoration-accent"
+              className="block truncate text-xs font-medium text-accent underline decoration-accent/35 underline-offset-2 transition-colors hover:text-accent-hover hover:decoration-accent"
             >
               {label}
             </a>
@@ -219,14 +221,14 @@ function createColumns(
 
         const links = extractLinks(value);
         if (links.length === 0) {
-          return <div className="truncate text-[12px] text-ink-soft">{value}</div>;
+          return <div className="truncate text-xs text-ink-soft">{value}</div>;
         }
 
         const text = stripLinks(value);
 
         return (
           <div className="min-w-0">
-            {text ? <div className="truncate text-[12px] text-ink-soft">{text}</div> : null}
+            {text ? <div className="truncate text-xs text-ink-soft">{text}</div> : null}
             <div className="flex flex-wrap gap-x-2">
               {links.map((url, index) => (
                 <Tooltip key={`${url}-${index}`} content="Открыть ссылку в новой вкладке">
@@ -236,7 +238,7 @@ function createColumns(
                     rel="noopener noreferrer"
                     onClick={(event) => event.stopPropagation()}
                     onKeyDown={(event) => event.stopPropagation()}
-                    className="text-[11px] font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                    className="text-meta font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
                   >
                     Ссылка{links.length > 1 ? ` ${index + 1}` : ''}
                   </a>
@@ -252,7 +254,7 @@ function createColumns(
       sortFn: 'datetime',
       sortDescFirst: true,
       cell: (info) => (
-        <span className="whitespace-nowrap text-[12px] tabular-nums text-ink-soft">
+        <span className="whitespace-nowrap text-xs tabular-nums text-ink-soft">
           {formatDate(info.getValue())}
         </span>
       ),
@@ -262,7 +264,7 @@ function createColumns(
       sortFn: 'basic',
       sortDescFirst: true,
       cell: (info) => (
-        <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums text-ink">
+        <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-ink">
           {formatMoney(info.getValue())}
         </span>
       ),
@@ -280,7 +282,7 @@ function createColumns(
           <Tooltip content={overspent ? 'Оплачено больше стоимости договора' : ''}>
             <span
               className={cn(
-                'whitespace-nowrap text-[12px] tabular-nums',
+                'whitespace-nowrap text-xs tabular-nums',
                 overspent ? 'font-semibold text-warning' : 'text-ink-soft',
               )}
             >
@@ -295,7 +297,7 @@ function createColumns(
       sortFn: 'basic',
       sortDescFirst: true,
       cell: (info) => (
-        <span className="whitespace-nowrap text-[12px] tabular-nums text-ink-soft">
+        <span className="whitespace-nowrap text-xs tabular-nums text-ink-soft">
           {formatMoney(info.getValue())}
         </span>
       ),
@@ -310,7 +312,7 @@ function createColumns(
           <Tooltip content={value < 0 ? 'Закрыто больше, чем оплачено' : ''}>
             <span
               className={cn(
-                'whitespace-nowrap text-[12px] tabular-nums',
+                'whitespace-nowrap text-xs tabular-nums',
                 value < 0 ? 'font-semibold text-danger' : 'text-ink-soft',
               )}
             >
@@ -500,17 +502,6 @@ export function ContractsTable({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 text-[11px] text-muted sm:px-5">
-        <span className="inline-flex items-center gap-1.5">
-          <MousePointerClick size={13} className="shrink-0 text-accent/80" />
-          Клик по строке открывает карточку договора
-        </span>
-        <span className="hidden md:inline">
-          Клик по объекту или подрядчику — фильтр · иконка рядом — карточка · сортировка — по
-          заголовку столбца
-        </span>
-      </div>
-
       <div className="relative">
         <div
           ref={scrollRef}
@@ -549,18 +540,14 @@ export function ContractsTable({
                               ? 'descending'
                               : 'none'
                       }
-                      className={cn(
-                        'sticky top-0 z-20 h-11 border-b border-line bg-surface/95 px-2.5 backdrop-blur-md',
-                        'shadow-[0_8px_16px_-16px_rgb(13_20_36_/_30%)]',
-                        numeric && 'text-right',
-                      )}
+                      className={cn(tableHeadCellClass, numeric && 'text-right')}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
                           className={cn(
-                            'group/th flex h-11 w-full items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] transition-colors',
+                            'group/th flex h-7 w-full items-center gap-1.5 text-meta font-semibold uppercase tracking-label transition-colors',
                             numeric && 'justify-end',
                             sorted ? 'text-accent' : 'text-muted hover:text-ink',
                           )}
@@ -569,7 +556,7 @@ export function ContractsTable({
                           <SortIcon direction={sorted} />
                         </button>
                       ) : (
-                        <span className="block text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+                        <span className="block text-meta font-semibold uppercase tracking-label text-muted">
                           {flexRender(header.column.columnDef.header, header.getContext())}
                         </span>
                       )}
@@ -621,7 +608,7 @@ export function ContractsTable({
                         <td
                           key={cell.id}
                           className={cn(
-                            'overflow-hidden border-b border-line/55 px-2.5 align-middle transition-colors',
+                            'overflow-hidden border-b border-line/60 px-3 align-middle transition-colors',
                             numeric && 'whitespace-nowrap text-right',
                             isFirstCell && selected && 'shadow-[inset_3px_0_0_0_var(--c-accent)]',
                           )}
@@ -643,30 +630,28 @@ export function ContractsTable({
                   />
                 </tr>
               ) : null}
+
+              {tableRows.length === 0 ? (
+                <tr>
+                  <td colSpan={headerGroup?.headers.length ?? 1} className="p-0">
+                    <EmptyState
+                      title="Ничего не найдено"
+                      description="Измените запрос или сбросьте фильтры — в реестре есть данные по другим объектам и статусам."
+                    />
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>
-
-        {rows.length === 0 ? (
-          <div className="absolute inset-x-0 bottom-0 top-11 grid place-items-center bg-surface/85 backdrop-blur-sm">
-            <EmptyState
-              title="Ничего не найдено"
-              description="Измените запрос или сбросьте фильтры — в реестре есть данные по другим объектам и статусам."
-            />
-          </div>
-        ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/35 px-4 py-2.5 text-[11px] text-muted sm:px-5">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold tabular-nums text-ink">
-            {formatNumber(rows.length)}
-          </span>
-          строк из {formatNumber(total)}
-          <span className="hidden lg:inline"> · прокрутка колесом или трекпадом</span>
-        </span>
-
-      </div>
+      <TableFooter
+        shown={rows.length}
+        total={total}
+        noun="строк"
+        hint="Клик по строке открывает карточку договора. Клик по объекту или подрядчику — фильтр, иконка рядом — карточка. Сортировка — по заголовку столбца."
+      />
     </div>
   );
 }

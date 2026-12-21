@@ -15,8 +15,8 @@ export function FilterField({
 }) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-        <Icon size={12} className="shrink-0 text-muted/75" />
+      <span className="flex items-center gap-1.5 text-meta font-semibold uppercase tracking-label text-muted">
+        <Icon size={12} className="shrink-0 text-muted" />
         {label}
       </span>
       {children}

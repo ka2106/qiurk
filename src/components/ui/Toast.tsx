@@ -13,6 +13,7 @@ interface ToastItem {
   id: number;
   message: string;
   tone: ToastTone;
+  closing: boolean;
 }
 
 const TONE_CLASSES: Record<ToastTone, string> = {
@@ -33,18 +34,25 @@ const TONE_ICON_CLASSES: Record<ToastTone, string> = {
   info: 'text-accent',
 };
 
+const EXIT_MS = 160;
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
 
   const dismiss = useCallback((id: number) => {
-    setToasts((items) => items.filter((item) => item.id !== id));
+    setToasts((items) =>
+      items.map((item) => (item.id === id ? { ...item, closing: true } : item)),
+    );
+    window.setTimeout(() => {
+      setToasts((items) => items.filter((item) => item.id !== id));
+    }, EXIT_MS);
   }, []);
 
   const notify = useCallback(
     (message: string, tone: ToastTone = 'info') => {
       const id = ++idRef.current;
-      setToasts((items) => [...items.slice(-3), { id, message, tone }]);
+      setToasts((items) => [...items.slice(-3), { id, message, tone, closing: false }]);
       window.setTimeout(() => dismiss(id), 5000);
     },
     [dismiss],
@@ -66,7 +74,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               className={cn(
-                'animate-fade-in pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[12px] shadow-pop',
+                'pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-pop',
+                toast.closing ? 'pointer-events-none animate-fade-out' : 'animate-fade-in',
                 TONE_CLASSES[toast.tone],
               )}
             >
@@ -76,9 +85,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Закрыть уведомление"
                 onClick={() => dismiss(toast.id)}
-                className="grid size-5 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
               >
-                <X size={12} />
+                <X size={13} />
               </button>
             </div>
           );

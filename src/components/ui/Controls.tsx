@@ -9,7 +9,7 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
 export const controlClass =
-  'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink shadow-[0_1px_2px_rgb(13_20_36_/_3%)] outline-none transition-all duration-150 placeholder:text-muted/70 hover:border-line-strong focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60';
+  'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink shadow-tile outline-none transition-all duration-150 placeholder:text-muted hover:border-line-strong focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60';
 
 export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   icon?: ReactNode;
@@ -69,7 +69,7 @@ export interface FieldProps extends LabelHTMLAttributes<HTMLLabelElement> {
 export function Field({ label, children, className, ...props }: FieldProps) {
   return (
     <label className={cn('flex flex-col gap-1.5', className)} {...props}>
-      <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+      <span className="text-meta font-medium uppercase tracking-label text-muted">
         {label}
       </span>
       {children}

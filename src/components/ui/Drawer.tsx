@@ -34,7 +34,7 @@ export function Drawer({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-[#060a12]/50 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
           className={cn(
@@ -57,7 +57,7 @@ export function Drawer({
               </Tooltip>
             ) : null}
             <div className="min-w-0 flex-1">
-              <Dialog.Title className="truncate text-[15px] font-semibold text-ink sm:text-base">
+              <Dialog.Title className="truncate text-title font-semibold text-ink sm:text-base">
                 {title}
               </Dialog.Title>
               {subtitle ? <div className="mt-0.5 truncate text-xs text-muted">{subtitle}</div> : null}

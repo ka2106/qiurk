@@ -14,6 +14,7 @@ import type {
 import { Card, CardDescription, CardHeader, CardTitle } from '../ui/Card';
 import { EmptyState } from '../ui/Feedback';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { tableCellClass, tableHeadCellClass } from '../ui/tableStyles';
 
 const METRIC_OPTIONS: ReadonlyArray<{ value: CompareEntityMetric; label: string }> = [
   { value: 'cost', label: 'Сумма' },
@@ -33,9 +34,11 @@ function signedMoneyCompact(value: number): string {
   return `${sign}${formatMoneyCompact(Math.abs(value))}`;
 }
 
-function deltaTone(value: number): string {
-  if (value > 0) return 'text-success';
-  if (value < 0) return 'text-danger';
+function deltaTone(value: number, invert = false): string {
+  const good = invert ? value < 0 : value > 0;
+  const bad = invert ? value > 0 : value < 0;
+  if (good) return 'text-success';
+  if (bad) return 'text-danger';
   return 'text-muted';
 }
 
@@ -117,22 +120,18 @@ export function CompareTopEntitiesTable({
         <EmptyState title={emptyTitle} />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[440px] border-separate border-spacing-0 text-[12px]">
+          <table className="w-full min-w-[440px] border-separate border-spacing-0 text-xs">
             <thead>
               <tr>
-                <th className="w-8 border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-                  №
-                </th>
-                <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={cn(tableHeadCellClass, 'w-8 text-right')}>№</th>
+                <th className={tableHeadCellClass}>
                   {kind === 'object' ? 'Объект' : 'Подрядчик'}
                 </th>
-                <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={cn(tableHeadCellClass, 'text-right')}>
                   {formatSnapshotDate(compareDate, latestDate)}
                 </th>
                 {comparisonEnabled ? (
-                  <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-                    Изменение
-                  </th>
+                  <th className={cn(tableHeadCellClass, 'text-right')}>Изменение</th>
                 ) : null}
               </tr>
             </thead>
@@ -156,36 +155,39 @@ export function CompareTopEntitiesTable({
                   className={cn(
                     'hover:bg-surface-2/40',
                     onOpen &&
-                      'cursor-pointer outline-none transition-colors focus-visible:bg-accent-soft/40',
+                      'cursor-pointer outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                   )}
                 >
-                  <td className="border-b border-line/60 px-3 py-2 text-right tabular-nums text-muted">
+                  <td className={cn(tableCellClass, 'text-right tabular-nums text-muted')}>
                     {index + 1}
                   </td>
-                  <td className="max-w-[260px] border-b border-line/60 px-3 py-2">
+                  <td className={cn(tableCellClass, 'max-w-[260px]')}>
                     <p className="truncate font-medium text-ink" title={row.name}>
                       {row.name}
                     </p>
-                    <p className="mt-0.5 text-[10px] tabular-nums text-muted">
+                    <p className="mt-0.5 text-meta tabular-nums text-muted">
                       {formatNumber(row.contracts)}{' '}
                       {plural(row.contracts, 'договор', 'договора', 'договоров')}
                     </p>
                   </td>
                   <td
-                    className="border-b border-line/60 px-3 py-2 text-right font-medium tabular-nums text-ink"
+                    className={cn(tableCellClass, 'text-right font-medium tabular-nums text-ink')}
                     title={formatMoney(row.value)}
                   >
                     {formatMoneyCompact(row.value)}
                   </td>
                   {comparisonEnabled ? (
-                    <td className="border-b border-line/60 px-3 py-2 text-right">
+                    <td className={cn(tableCellClass, 'text-right')}>
                       <p
-                        className={cn('font-medium tabular-nums', deltaTone(row.delta))}
+                        className={cn(
+                          'font-medium tabular-nums',
+                          deltaTone(row.delta, metric === 'remainder'),
+                        )}
                         title={`Было: ${formatMoney(row.baseValue)}`}
                       >
                         {row.delta === 0 ? '—' : signedMoneyCompact(row.delta)}
                       </p>
-                      <p className="mt-0.5 text-[10px] tabular-nums text-muted">
+                      <p className="mt-0.5 text-meta tabular-nums text-muted">
                         было {formatMoneyCompact(row.baseValue)}
                       </p>
                     </td>

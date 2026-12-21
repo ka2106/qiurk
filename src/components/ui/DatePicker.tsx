@@ -114,7 +114,7 @@ export function DatePicker({
             type="button"
             aria-label="Очистить дату"
             onClick={() => onChange('')}
-            className="absolute right-2.5 top-1/2 z-10 grid size-6 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            className="absolute right-1.5 top-1/2 z-10 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <X size={13} />
           </button>
@@ -125,7 +125,7 @@ export function DatePicker({
             align="start"
             sideOffset={6}
             collisionPadding={12}
-            className="qiurk-datepicker pop-in z-50 rounded-2xl border border-line bg-surface p-3 shadow-pop outline-none"
+            className="qiurk-datepicker pop-in z-50 rounded-card border border-line bg-surface p-3 shadow-pop outline-none"
           >
             <DayPicker
               mode="single"
@@ -148,7 +148,7 @@ export function DatePicker({
                   <button
                     type="button"
                     onClick={() => select(todayTarget)}
-                    className="rounded-lg px-2 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                    className="rounded-lg px-2 py-1 text-meta font-medium text-accent transition-colors hover:bg-accent-soft"
                   >
                     Сегодня
                   </button>
@@ -162,7 +162,7 @@ export function DatePicker({
                       onChange('');
                       setOpen(false);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-meta font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
                   >
                     <X size={11} />
                     Очистить

@@ -23,6 +23,7 @@ export interface CompareTileDelta {
   value: number;
   format: MetricFormat;
   suffix?: string;
+  invert?: boolean;
 }
 
 const toneStyles: Record<CompareTileTone, string> = {
@@ -71,13 +72,13 @@ export function CompareStatCard({
           <p className={tileValueClass}>{value}</p>
         </Tooltip>
         {deltas.length > 0 ? (
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] leading-4 sm:text-[10.5px]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta leading-4 sm:text-meta">
             {deltas.map((delta, index) => (
               <span
                 key={index}
                 className={cn(
                   'inline-flex items-center gap-1.5 font-semibold tabular-nums',
-                  metricDeltaClass(delta.value),
+                  metricDeltaClass(delta.value, delta.invert),
                 )}
               >
                 {delta.value !== 0 ? (

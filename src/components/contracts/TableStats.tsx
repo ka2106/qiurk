@@ -72,7 +72,9 @@ function StatusTile({
                 <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>Договоров</span>
               </span>
               <span className={tileValueClass}>{value}</span>
-              <span className={tileHintClass}>нажмите для фильтра</span>
+              <span className={cn(tileHintClass, !isDefault && 'text-accent')}>
+                {STATUS_FILTER_LABELS[status]}
+              </span>
             </span>
             <ChevronDown
               size={15}
@@ -86,9 +88,9 @@ function StatusTile({
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          className="pop-in z-50 w-[260px] rounded-2xl border border-line bg-surface p-2 shadow-pop outline-none"
+          className="pop-in z-50 w-[260px] rounded-card border border-line bg-surface p-2 shadow-pop outline-none"
         >
-          <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+          <p className="px-2 pb-1.5 text-meta font-semibold uppercase tracking-label text-muted">
             Статус договоров
           </p>
           <div className="space-y-0.5">
@@ -103,7 +105,7 @@ function StatusTile({
                     setOpen(false);
                   }}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors',
+                    'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
                     active
                       ? 'bg-accent-soft/70 text-ink'
                       : 'text-ink-soft hover:bg-surface-2',
@@ -122,7 +124,7 @@ function StatusTile({
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   <span
                     className={cn(
-                      'inline-flex h-6 min-w-[2.75rem] shrink-0 items-center justify-end rounded-lg px-2 text-[11px] font-semibold tabular-nums transition-colors',
+                      'inline-flex h-6 min-w-[2.75rem] shrink-0 items-center justify-end rounded-lg px-2 text-meta font-semibold tabular-nums transition-colors',
                       active
                         ? 'bg-surface/80 text-accent ring-1 ring-inset ring-accent/25'
                         : 'bg-surface-2/80 text-muted',
@@ -150,7 +152,7 @@ export function TableStats({
   onPatch,
 }: TableStatsProps) {
   return (
-    <div className="grid grid-cols-2 gap-2.5 border-b border-line bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 px-4 py-3 sm:grid-cols-4 sm:px-5">
+    <div className="grid grid-cols-2 gap-2.5 border-b border-line bg-surface px-4 py-3 sm:grid-cols-4 sm:px-5">
       <StatusTile
         value={formatNumber(stats.contracts)}
         status={filters.status}
@@ -162,9 +164,8 @@ export function TableStats({
         tile={{
           icon: Users,
           label: 'Подрядчиков',
-          tone: 'bg-success-soft text-success',
+          tone: 'bg-surface-2 text-muted',
           value: formatNumber(stats.contractors),
-          hint: 'нажмите для фильтра',
         }}
         options={contractorOptions}
         selected={filters.contractors}
@@ -177,9 +178,8 @@ export function TableStats({
         tile={{
           icon: MapPin,
           label: 'Объектов',
-          tone: 'bg-info-soft text-info',
+          tone: 'bg-surface-2 text-muted',
           value: formatNumber(stats.objects),
-          hint: 'нажмите для фильтра',
         }}
         options={objectOptions}
         selected={filters.objects}
@@ -192,9 +192,8 @@ export function TableStats({
         tile={{
           icon: Layers,
           label: 'Видов работ',
-          tone: 'bg-warning-soft text-warning',
+          tone: 'bg-surface-2 text-muted',
           value: formatNumber(stats.works),
-          hint: 'нажмите для фильтра',
         }}
         options={workOptions}
         selected={filters.works}

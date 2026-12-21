@@ -10,6 +10,7 @@ import {
 import { cn } from '../../lib/cn';
 import { formatMoney, formatMoneyCompact } from '../../lib/format';
 import type { SnapshotTrendPoint } from '../../lib/snapshotTrend';
+import { Button } from '../ui/Button';
 import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { DeltaTriangle } from '../ui/DeltaTriangle';
 import { EmptyState, ErrorNotice, Skeleton } from '../ui/Feedback';
@@ -37,7 +38,7 @@ function TrendDeltaAmount({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium tabular-nums',
+        'inline-flex items-center gap-1 whitespace-nowrap text-meta font-medium tabular-nums',
         delta > 0 ? 'text-success' : 'text-danger',
       )}
       title={`Изменение к предыдущей дате: ${delta > 0 ? '+' : '−'}${formatMoney(absolute)}`}
@@ -78,15 +79,11 @@ export function SnapshotTrendCard({
             title="Не удалось загрузить динамику по снимкам"
             description={error}
             action={
-              onRetry ? (
-                <button
-                  type="button"
-                  onClick={onRetry}
-                  className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
-                >
-                  Повторить
-                </button>
-              ) : undefined
+                  onRetry ? (
+                    <Button size="sm" onClick={onRetry}>
+                      Повторить
+                    </Button>
+                  ) : undefined
             }
           />
         </div>
@@ -121,7 +118,7 @@ export function SnapshotTrendCard({
                     tick={axisTick}
                     axisLine={false}
                     tickLine={false}
-                    width={88}
+                    width={64}
                     tickFormatter={(value: number) => formatMoneyCompact(value)}
                   />
                   <Tooltip
@@ -145,7 +142,7 @@ export function SnapshotTrendCard({
 
           <div className="border-t border-line px-4 pb-4 sm:px-5">
             <div className="mt-3 max-h-[320px] overflow-auto rounded-xl border border-line">
-              <table className="w-full min-w-[860px] table-fixed border-separate border-spacing-0 text-[12px]">
+              <table className="w-full min-w-[860px] table-fixed border-separate border-spacing-0 text-xs">
                 <colgroup>
                   <col style={{ width: '22%' }} />
                   <col style={{ width: '13%' }} />
@@ -159,25 +156,25 @@ export function SnapshotTrendCard({
                   <tr>
                     <th
                       rowSpan={2}
-                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left align-bottom text-[10px] font-semibold uppercase tracking-[0.08em] text-muted"
+                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left align-bottom text-meta font-semibold uppercase tracking-label text-muted"
                     >
                       Дата выгрузки
                     </th>
                     <th
                       colSpan={2}
-                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted"
+                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-center text-meta font-semibold uppercase tracking-label text-muted"
                     >
                       Оплачено
                     </th>
                     <th
                       colSpan={2}
-                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted"
+                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-center text-meta font-semibold uppercase tracking-label text-muted"
                     >
                       Закрыто
                     </th>
                     <th
                       colSpan={2}
-                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted"
+                      className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-center text-meta font-semibold uppercase tracking-label text-muted"
                     >
                       Дебиторка
                     </th>
@@ -187,7 +184,7 @@ export function SnapshotTrendCard({
                       (label, index) => (
                         <th
                           key={`${label}-${index}`}
-                          className="sticky top-[33px] z-10 border-b border-line bg-surface-2/95 px-3 py-1.5 text-right text-[9.5px] font-medium text-muted"
+                          className="sticky top-[33px] z-10 border-b border-line bg-surface-2/95 px-3 py-1.5 text-right text-meta font-medium text-muted"
                         >
                           {label}
                         </th>
@@ -209,9 +206,9 @@ export function SnapshotTrendCard({
                         <td className="border-b border-line/60 px-3 py-2 font-medium text-ink">
                           {point.label}
                           {point.date === baseDate ? (
-                            <span className="ml-1.5 text-[10px] font-normal text-muted">база</span>
+                            <span className="ml-1.5 text-meta font-normal text-muted">база</span>
                           ) : point.date === compareDate ? (
-                            <span className="ml-1.5 text-[10px] font-normal text-accent">свежая</span>
+                            <span className="ml-1.5 text-meta font-normal text-accent">свежая</span>
                           ) : null}
                         </td>
                         <td className="border-b border-line/60 px-3 py-2 text-right text-ink">

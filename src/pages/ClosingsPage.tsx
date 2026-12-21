@@ -9,8 +9,8 @@ import {
   Clock,
   FileCheck2,
   Hourglass,
+  Layers,
   MapPin,
-  RotateCcw,
   Search,
   Users,
   Wallet,
@@ -40,9 +40,12 @@ import { DatePicker } from '../components/ui/DatePicker';
 import { ExportActions } from '../components/ui/ExportActions';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { FilterChip } from '../components/ui/FilterChip';
+import { FilterField } from '../components/ui/FilterField';
+import { FilterResetButton } from '../components/ui/FilterResetButton';
 import { MultiSelect } from '../components/ui/MultiSelect';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { StatCard } from '../components/ui/StatCard';
+import { TableFooter } from '../components/ui/TableFooter';
 import { Tooltip } from '../components/ui/Tooltip';
 import { contractedIds } from '../data/selectors';
 import { errorMessage, fetchKs2Cached, fetchUpdCached } from '../data/source';
@@ -748,7 +751,7 @@ export function ClosingsPage() {
           valueTitle={formatMoney(ks2Sum)}
           hint={`${formatNumber(ks2Count)} шт.`}
           icon={ClipboardList}
-          tone="info"
+          tone="neutral"
           loading={relatedLoading}
         />
         <StatCard
@@ -757,7 +760,7 @@ export function ClosingsPage() {
           valueTitle={formatMoney(updSum)}
           hint={`${formatNumber(updCount)} шт.`}
           icon={FileCheck2}
-          tone="success"
+          tone="neutral"
           loading={relatedLoading}
         />
         <StatCard
@@ -775,7 +778,7 @@ export function ClosingsPage() {
           valueTitle={formatMoney(ks2WorkSum)}
           hint={`${formatNumber(ks2WorkCount)} шт.`}
           icon={Clock}
-          tone="info"
+          tone="neutral"
           loading={relatedLoading}
         />
         <StatCard
@@ -791,7 +794,7 @@ export function ClosingsPage() {
 
       <Card className="px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-start gap-2">
-          <span className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+          <span className="mt-1 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-label text-muted">
             <ClipboardList size={12} /> Статусы КС2
           </span>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-1">
@@ -800,7 +803,7 @@ export function ClosingsPage() {
                 <Skeleton key={index} className="h-7 w-28 rounded-lg" />
               ))
             ) : statusStats.length === 0 ? (
-              <span className="px-1 text-[11px] text-muted">Нет КС2 в выборке</span>
+              <span className="px-1 text-meta text-muted">Нет КС2 в выборке</span>
             ) : (
               statusStats.map((entry) => {
                 const active = selectedStatuses.includes(entry.status);
@@ -814,7 +817,7 @@ export function ClosingsPage() {
                       aria-pressed={active}
                       onClick={() => toggleStatus(entry.status)}
                       className={cn(
-                        'inline-flex items-baseline gap-1.5 rounded-lg px-2 py-1 text-left text-[11px] transition-colors',
+                        'inline-flex items-baseline gap-1.5 rounded-lg px-2 py-1 text-left text-meta transition-colors',
                         active
                           ? 'bg-accent-soft text-accent'
                           : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
@@ -823,7 +826,7 @@ export function ClosingsPage() {
                       <span className="font-medium">{entry.status}</span>
                       <span
                         className={cn(
-                          'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold leading-none tabular-nums',
+                          'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-meta font-semibold leading-none tabular-nums',
                           active
                             ? 'bg-surface/80 text-accent'
                             : 'bg-surface-2/80 text-muted',
@@ -833,8 +836,8 @@ export function ClosingsPage() {
                       </span>
                       <span
                         className={cn(
-                          'text-[10px] tabular-nums',
-                          active ? 'text-accent/70' : 'text-muted/75',
+                          'text-meta tabular-nums',
+                          active ? 'text-accent' : 'text-muted',
                         )}
                       >
                         {formatMoneyCompact(entry.sum)}
@@ -849,13 +852,10 @@ export function ClosingsPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
+        <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
           <div className="flex flex-col gap-2.5">
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(220px,1.2fr)_minmax(240px,1fr)_minmax(200px,0.8fr)_auto_auto] lg:items-end">
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                  <Search size={12} /> Поиск
-                </span>
+              <FilterField label="Поиск" icon={Search}>
                 <TextInput
                   type="search"
                   aria-label="Поиск по закрытиям"
@@ -876,12 +876,9 @@ export function ClosingsPage() {
                     ) : null
                   }
                 />
-              </div>
+              </FilterField>
 
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                  <CalendarDays size={12} className="shrink-0 text-muted/75" /> Период
-                </span>
+              <FilterField label="Период" icon={CalendarDays}>
                 <div className="grid grid-cols-2 gap-2">
                   <DatePicker
                     value={dateFrom}
@@ -896,12 +893,9 @@ export function ClosingsPage() {
                     onChange={(value) => patchParam('dateTo', value)}
                   />
                 </div>
-              </div>
+              </FilterField>
 
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                  <Wallet size={12} className="shrink-0 text-muted/75" /> Стоимость
-                </span>
+              <FilterField label="Стоимость" icon={Wallet}>
                 <div className="grid grid-cols-2 gap-2">
                   <TextInput
                     type="number"
@@ -922,12 +916,9 @@ export function ClosingsPage() {
                     onChange={(event) => patchParam('costTo', event.target.value)}
                   />
                 </div>
-              </div>
+              </FilterField>
 
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                  Тип
-                </span>
+              <FilterField label="Тип" icon={Layers}>
                 <SegmentedControl
                   value={kindFilter}
                   options={[
@@ -937,28 +928,13 @@ export function ClosingsPage() {
                   ]}
                   onChange={patchKind}
                   ariaLabel="Тип документа"
+                  size="md"
                   className="h-10 w-fit"
                 />
-              </div>
+              </FilterField>
 
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button
-                  onClick={reset}
-                  disabled={activeFiltersCount === 0}
-                  className={cn(
-                    'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
-                    activeFiltersCount > 0 &&
-                      'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
-                  )}
-                >
-                  <RotateCcw size={15} />
-                  Сбросить
-                  {activeFiltersCount > 0 ? (
-                    <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
-                      {activeFiltersCount}
-                    </span>
-                  ) : null}
-                </Button>
+                <FilterResetButton count={activeFiltersCount} onClick={reset} />
                 <TableSettingsControls
                   settings={tableSettings}
                   columns={CLOSING_COLUMN_ORDER}
@@ -969,7 +945,7 @@ export function ClosingsPage() {
 
             {activeFiltersCount > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
-                <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                <span className="mr-1 text-meta font-semibold uppercase tracking-label text-muted">
                   Применено
                 </span>
                 {selectedObjects.map((value) => (
@@ -1038,14 +1014,13 @@ export function ClosingsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 border-b border-line bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 px-4 py-3 sm:grid-cols-3 sm:px-5">
+        <div className="grid grid-cols-1 gap-2.5 border-b border-line bg-surface px-4 py-3 sm:grid-cols-3 sm:px-5">
           <MultiSelect
             tile={{
               icon: MapPin,
               label: 'Объекты',
-              tone: 'bg-info-soft text-info',
+              tone: 'bg-surface-2 text-muted',
               value: relatedLoading ? '…' : formatNumber(objectsCount),
-              hint: 'нажмите для фильтра',
             }}
             options={objectOptions}
             selected={selectedObjects}
@@ -1057,9 +1032,8 @@ export function ClosingsPage() {
             tile={{
               icon: Users,
               label: 'Подрядчики',
-              tone: 'bg-success-soft text-success',
+              tone: 'bg-surface-2 text-muted',
               value: relatedLoading ? '…' : formatNumber(contractorsCount),
-              hint: 'нажмите для фильтра',
             }}
             options={contractorOptions}
             selected={selectedContractors}
@@ -1071,9 +1045,8 @@ export function ClosingsPage() {
             tile={{
               icon: ClipboardList,
               label: 'Статусы КС2',
-              tone: 'bg-warning-soft text-warning',
+              tone: 'bg-surface-2 text-muted',
               value: relatedLoading ? '…' : formatNumber(statusStats.length),
-              hint: 'нажмите для фильтра',
             }}
             options={statusStats.map((entry) => entry.status)}
             selected={selectedStatuses}
@@ -1111,17 +1084,12 @@ export function ClosingsPage() {
           />
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/35 px-4 py-2.5 text-[11px] text-muted sm:px-5">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold tabular-nums text-ink">
-              {formatNumber(sorted.length)}
-            </span>
-            документов из {formatNumber(allDocs.length)}
-          </span>
-          <span className="hidden md:inline">
-            Клик по названию объекта или подрядчика — фильтр, по договору — карточка договора
-          </span>
-        </div>
+        <TableFooter
+          shown={sorted.length}
+          total={allDocs.length}
+          noun="документов"
+          hint="Клик по названию объекта или подрядчика — фильтр, по договору — карточка договора."
+        />
       </Card>
     </div>
   );

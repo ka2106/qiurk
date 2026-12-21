@@ -1,15 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { CalendarDays, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { CalendarDays, Search, Wallet, X } from 'lucide-react';
 import type { ContractFilters } from '../../data/selectors';
 import type { TableSettings } from '../../hooks/useTableSettings';
-import { cn } from '../../lib/cn';
-import { formatDate, formatNumber } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { STATUS_FILTER_LABELS } from '../../lib/status';
-import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Controls';
 import { DatePicker } from '../ui/DatePicker';
 import { FilterChip } from '../ui/FilterChip';
 import { FilterField } from '../ui/FilterField';
+import { FilterResetButton } from '../ui/FilterResetButton';
 import { TableSettingsControls } from './TableSettingsControls';
 
 const costFilterFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -140,7 +139,7 @@ export function FiltersBar({
   }
 
   return (
-    <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
+    <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
       <div className="flex flex-col gap-2.5">
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(220px,1.2fr)_minmax(260px,0.9fr)_minmax(240px,0.8fr)_auto] lg:items-end">
           <FilterField label="Поиск" icon={Search}>
@@ -163,7 +162,7 @@ export function FiltersBar({
                     <X size={14} />
                   </button>
                 ) : (
-                  <kbd className="pointer-events-none rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                  <kbd className="pointer-events-none rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-meta font-medium text-muted">
                     /
                   </kbd>
                 )
@@ -212,30 +211,18 @@ export function FiltersBar({
           </FilterField>
 
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
+            <FilterResetButton
+              count={activeChips.length}
               onClick={onReset}
               disabled={!isDirty}
-              className={cn(
-                'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
-                isDirty &&
-                  'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
-              )}
-            >
-              <RotateCcw size={15} />
-              Сбросить
-              {activeChips.length > 0 ? (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-none tabular-nums text-on-accent">
-                  {formatNumber(activeChips.length)}
-                </span>
-              ) : null}
-            </Button>
+            />
             <TableSettingsControls settings={settings} />
           </div>
         </div>
 
         {activeChips.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
-            <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+            <span className="mr-1 text-meta font-semibold uppercase tracking-label text-muted">
               Применено
             </span>
             {activeChips.map((chip) => (

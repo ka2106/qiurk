@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Banknote, MapPin, RotateCcw, Search, Users, X } from 'lucide-react';
+import { Banknote, MapPin, Search, Tag, Users, X } from 'lucide-react';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { TextInput } from '../components/ui/Controls';
 import { ExportActions } from '../components/ui/ExportActions';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { FilterChip } from '../components/ui/FilterChip';
+import { FilterField } from '../components/ui/FilterField';
+import { FilterResetButton } from '../components/ui/FilterResetButton';
 import { MultiSelect } from '../components/ui/MultiSelect';
 import { SortableTh } from '../components/ui/SortableTh';
 import { StatCard } from '../components/ui/StatCard';
+import { TableFooter } from '../components/ui/TableFooter';
+import { tableCellClass, tableHeadCellClass } from '../components/ui/tableStyles';
 import { Tooltip } from '../components/ui/Tooltip';
 import { PageHeader } from '../components/layout/PageHeader';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -36,10 +40,6 @@ interface UnlinkedRow {
   object: string;
   search: string;
 }
-
-const thClass =
-  'sticky top-0 z-10 whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted';
-const tdClass = 'border-b border-line/60 px-3 py-2.5 align-middle text-[12px] text-ink-soft';
 
 function toUnlinkedRow(row: OplataRow, index: number): UnlinkedRow {
   return {
@@ -125,7 +125,7 @@ function UnlinkedPaymentsTable({
       tabIndex={0}
       className="table-scroll h-[min(64vh,720px)] min-h-[380px] overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30"
     >
-      <table className="w-full min-w-[920px] table-fixed border-separate border-spacing-0 text-[12px]">
+      <table className="w-full min-w-[920px] table-fixed border-separate border-spacing-0 text-xs">
         <colgroup>
           <col style={{ width: '11%' }} />
           <col style={{ width: '15%' }} />
@@ -135,11 +135,11 @@ function UnlinkedPaymentsTable({
         </colgroup>
         <thead>
           <tr>
-            <SortableTh label="Дата" sortKey="date" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Сумма" sortKey="amount" sort={sort} onSort={onSort} className={thClass} alignRight />
-            <SortableTh label="Назначение" sortKey="purpose" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Подрядчик" sortKey="contractor" sort={sort} onSort={onSort} className={thClass} />
-            <SortableTh label="Объект" sortKey="object" sort={sort} onSort={onSort} className={thClass} />
+            <SortableTh label="Дата" sortKey="date" sort={sort} onSort={onSort} className={tableHeadCellClass} />
+            <SortableTh label="Сумма" sortKey="amount" sort={sort} onSort={onSort} className={tableHeadCellClass} alignRight />
+            <SortableTh label="Назначение" sortKey="purpose" sort={sort} onSort={onSort} className={tableHeadCellClass} />
+            <SortableTh label="Подрядчик" sortKey="contractor" sort={sort} onSort={onSort} className={tableHeadCellClass} />
+            <SortableTh label="Объект" sortKey="object" sort={sort} onSort={onSort} className={tableHeadCellClass} />
           </tr>
         </thead>
         <tbody>
@@ -160,16 +160,16 @@ function UnlinkedPaymentsTable({
                 style={{ height: rowHeight }}
                 className="transition-colors hover:bg-accent-soft/35"
               >
-                <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
+                <td className={cn(tableCellClass, 'whitespace-nowrap tabular-nums')}>
                   {formatDate(row.date)}
                 </td>
-                <td className={cn(tdClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
+                <td className={cn(tableCellClass, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
                   {formatMoney(row.amount)}
                 </td>
-                <td className={tdClass}>
+                <td className={tableCellClass}>
                   <div className="w-full truncate">{row.purpose || '—'}</div>
                 </td>
-                <td className={tdClass}>
+                <td className={tableCellClass}>
                   <Tooltip
                     content={
                       contractorActive
@@ -193,7 +193,7 @@ function UnlinkedPaymentsTable({
                     </button>
                   </Tooltip>
                 </td>
-                <td className={tdClass}>
+                <td className={tableCellClass}>
                   <Tooltip
                     content={
                       objectActive
@@ -525,7 +525,7 @@ export function UnlinkedPaymentsPage() {
         title="Платежи вне реестра договоров"
         actions={
           <>
-            <Badge tone="accent" className="h-7 px-3 text-[12px]">
+            <Badge tone="accent" className="h-7 px-3 text-xs">
               {formatNumber(filtered.length)} платежей
             </Badge>
             <ExportActions
@@ -572,9 +572,8 @@ export function UnlinkedPaymentsPage() {
           tile={{
             icon: Users,
             label: 'Подрядчики',
-            tone: 'bg-success-soft text-success',
+            tone: 'bg-surface-2 text-muted',
             value: loading ? '…' : formatNumber(stats.contractors),
-            hint: 'нажмите для фильтра',
           }}
           options={contractorOptions}
           selected={selectedContractors}
@@ -586,9 +585,8 @@ export function UnlinkedPaymentsPage() {
           tile={{
             icon: MapPin,
             label: 'Объекты',
-            tone: 'bg-info-soft text-info',
+            tone: 'bg-surface-2 text-muted',
             value: loading ? '…' : formatNumber(stats.objects),
-            hint: 'нажмите для фильтра',
           }}
           options={objectOptions}
           selected={selectedObjects}
@@ -669,13 +667,10 @@ function CardContainer({
 }) {
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-      <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
+      <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
         <div className="flex flex-col gap-2.5">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(240px,1.4fr)_minmax(200px,0.8fr)_auto] lg:items-end">
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                <Search size={12} /> Поиск
-              </span>
+            <FilterField label="Поиск" icon={Search}>
               <TextInput
                 type="search"
                 aria-label="Поиск по платежам вне реестра"
@@ -696,7 +691,7 @@ function CardContainer({
                   ) : null
                 }
               />
-            </div>
+            </FilterField>
 
             <FilterSelect
               label="Назначение"
@@ -707,28 +702,12 @@ function CardContainer({
               onChange={(values) => patchList('purpose', values)}
             />
 
-            <Button
-              onClick={reset}
-              disabled={activeFiltersCount === 0}
-              className={cn(
-                'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
-                activeFiltersCount > 0 &&
-                  'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
-              )}
-            >
-              <RotateCcw size={15} />
-              Сбросить
-              {activeFiltersCount > 0 ? (
-                <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
-                  {activeFiltersCount}
-                </span>
-              ) : null}
-            </Button>
+            <FilterResetButton count={activeFiltersCount} onClick={reset} />
           </div>
 
           {activeFiltersCount > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
-              <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+              <span className="mr-1 text-meta font-semibold uppercase tracking-label text-muted">
                 Применено
               </span>
               {selectedObjects.map((value) => (
@@ -767,17 +746,12 @@ function CardContainer({
         children
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/35 px-4 py-2.5 text-[11px] text-muted sm:px-5">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold tabular-nums text-ink">
-            {formatNumber(filteredCount)}
-          </span>
-          платежей из {formatNumber(totalCount)}
-        </span>
-        <span className="hidden md:inline">
-          Клик по названию подрядчика или объекта — фильтр
-        </span>
-      </div>
+      <TableFooter
+        shown={filteredCount}
+        total={totalCount}
+        noun="платежей"
+        hint="Клик по названию подрядчика или объекта — фильтр по этому значению."
+      />
     </div>
   );
 }
@@ -798,10 +772,7 @@ function FilterSelect({
   onChange: (values: string[]) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-        {label}
-      </span>
+    <FilterField label={label} icon={Tag}>
       <MultiSelect
         options={options}
         selected={selected}
@@ -809,7 +780,7 @@ function FilterSelect({
         placeholder={placeholder}
         searchPlaceholder={searchPlaceholder}
       />
-    </div>
+    </FilterField>
   );
 }
 

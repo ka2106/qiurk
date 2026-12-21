@@ -34,7 +34,7 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           valueTitle={formatMoney(kpi.contractedPaid)}
           hint={`${formatPercent(kpi.paidShare)} от суммы договоров`}
           icon={Banknote}
-          tone="success"
+          tone="accent"
           loading={loading}
         />
         <StatCard
@@ -43,7 +43,7 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           valueTitle={formatMoney(kpi.closedSum)}
           hint={`${formatPercent(kpi.closureShare)} от оплат`}
           icon={PieChart}
-          tone={kpi.closureShare >= 100 ? 'success' : 'accent'}
+          tone={kpi.closureShare >= 100 ? 'success' : 'neutral'}
           loading={loading}
         />
         <StatCard
@@ -59,7 +59,7 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
       </div>
 
       {!loading && kpi.totalRows > 0 && kpi.contracted === 0 ? (
-        <p className="text-[11px] leading-4 text-muted">
+        <p className="text-meta leading-4 text-muted">
           В выборке нет строк со статусом «законтрактован» — финансовые показатели считаются
           только по законтрактованным договорам.
         </p>

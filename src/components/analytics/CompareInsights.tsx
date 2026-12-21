@@ -15,6 +15,7 @@ import type {
 } from '../../lib/snapshotInsights';
 import { Card, CardDescription, CardHeader, CardTitle } from '../ui/Card';
 import { EmptyState } from '../ui/Feedback';
+import { tableCellClass, tableHeadCellClass } from '../ui/tableStyles';
 
 function signedMoneyCompact(value: number): string {
   const sign = value > 0 ? '+' : value < 0 ? '−' : '';
@@ -51,9 +52,9 @@ function MovementStat({
 }) {
   return (
     <div className="rounded-xl border border-line bg-surface-2/30 p-3">
-      <p className="text-[10px] uppercase tracking-[0.08em] text-muted">{label}</p>
+      <p className="text-meta uppercase tracking-label text-muted">{label}</p>
       <p className={cn('mt-1 text-[17px] font-semibold tabular-nums text-ink', tone)}>{value}</p>
-      <p className="mt-0.5 text-[11px] tabular-nums text-muted">{hint}</p>
+      <p className="mt-0.5 text-meta tabular-nums text-muted">{hint}</p>
     </div>
   );
 }
@@ -144,11 +145,11 @@ export function ComparePaymentStructureCard({
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/40 sm:px-5"
       >
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-soft">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-soft">
           {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           Итого
         </span>
-        <span className="text-[14px] font-semibold tabular-nums text-ink" title={formatMoney(structure.compareTotal)}>
+        <span className="text-sm font-semibold tabular-nums text-ink" title={formatMoney(structure.compareTotal)}>
           {formatMoneyCompact(structure.compareTotal)}
         </span>
       </button>
@@ -159,25 +160,25 @@ export function ComparePaymentStructureCard({
         <div className="overflow-x-auto border-t border-line/70">
           <table
             className={cn(
-              'w-full border-separate border-spacing-0 text-[12px]',
+              'w-full border-separate border-spacing-0 text-xs',
               comparisonEnabled ? 'min-w-[560px]' : 'min-w-[360px]',
             )}
           >
             <thead>
               <tr>
-                <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={tableHeadCellClass}>
                   Категория
                 </th>
                 {comparisonEnabled ? (
-                  <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <th className={cn(tableHeadCellClass, 'text-right')}>
                     {formatSnapshotDate(baseDate, latestDate)}
                   </th>
                 ) : null}
-                <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={cn(tableHeadCellClass, 'text-right')}>
                   {formatSnapshotDate(compareDate, latestDate)}
                 </th>
                 {comparisonEnabled ? (
-                  <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <th className={cn(tableHeadCellClass, 'text-right')}>
                     Изменение
                   </th>
                 ) : null}
@@ -186,29 +187,29 @@ export function ComparePaymentStructureCard({
             <tbody>
               {structure.rows.map((row) => (
                 <tr key={row.category} className="hover:bg-surface-2/40">
-                  <td className="border-b border-line/60 px-3 py-2 font-medium text-ink">
+                  <td className={cn(tableCellClass, 'font-medium text-ink')}>
                     {row.category}
                   </td>
                   {comparisonEnabled ? (
-                    <td className="border-b border-line/60 px-3 py-2 text-right">
+                    <td className={cn(tableCellClass, 'text-right')}>
                       <p className="tabular-nums text-ink-soft" title={formatMoney(row.baseSum)}>
                         {formatMoneyCompact(row.baseSum)}
                       </p>
-                      <p className="text-[10px] tabular-nums text-muted">
+                      <p className="text-meta tabular-nums text-muted">
                         {formatNumber(row.baseCount)} шт.
                       </p>
                     </td>
                   ) : null}
-                  <td className="border-b border-line/60 px-3 py-2 text-right">
+                  <td className={cn(tableCellClass, 'text-right')}>
                     <p className="tabular-nums text-ink" title={formatMoney(row.compareSum)}>
                       {formatMoneyCompact(row.compareSum)}
                     </p>
-                    <p className="text-[10px] tabular-nums text-muted">
+                    <p className="text-meta tabular-nums text-muted">
                       {formatNumber(row.compareCount)} шт.
                     </p>
                   </td>
                   {comparisonEnabled ? (
-                    <td className="border-b border-line/60 px-3 py-2 text-right">
+                    <td className={cn(tableCellClass, 'text-right')}>
                       <p
                         className={cn(
                           'tabular-nums',
@@ -223,7 +224,7 @@ export function ComparePaymentStructureCard({
                       </p>
                       <p
                         className={cn(
-                          'text-[10px] tabular-nums',
+                          'text-meta tabular-nums',
                           row.deltaCount === 0 ? 'text-muted' : deltaTone(row.deltaCount),
                         )}
                       >
@@ -236,29 +237,29 @@ export function ComparePaymentStructureCard({
             </tbody>
             <tfoot>
               <tr>
-                <td className="border-b border-line/60 px-3 py-2 font-semibold text-ink">
+                <td className={cn(tableCellClass, 'font-semibold text-ink')}>
                   Итого
                 </td>
                 {comparisonEnabled ? (
-                  <td className="border-b border-line/60 px-3 py-2 text-right">
+                  <td className={cn(tableCellClass, 'text-right')}>
                     <p className="font-semibold tabular-nums text-ink">
                       {formatMoneyCompact(structure.baseTotal)}
                     </p>
-                    <p className="text-[10px] tabular-nums text-muted">
+                    <p className="text-meta tabular-nums text-muted">
                       {formatNumber(baseCount)} шт.
                     </p>
                   </td>
                 ) : null}
-                <td className="border-b border-line/60 px-3 py-2 text-right">
+                <td className={cn(tableCellClass, 'text-right')}>
                   <p className="font-semibold tabular-nums text-ink">
                     {formatMoneyCompact(structure.compareTotal)}
                   </p>
-                  <p className="text-[10px] tabular-nums text-muted">
+                  <p className="text-meta tabular-nums text-muted">
                     {formatNumber(compareCount)} шт.
                   </p>
                 </td>
                 {comparisonEnabled ? (
-                  <td className="border-b border-line/60 px-3 py-2 text-right">
+                  <td className={cn(tableCellClass, 'text-right')}>
                     <p
                       className={cn(
                         'font-semibold tabular-nums',
@@ -271,7 +272,7 @@ export function ComparePaymentStructureCard({
                     </p>
                     <p
                       className={cn(
-                        'text-[10px] tabular-nums',
+                        'text-meta tabular-nums',
                         deltaTone(compareCount - baseCount),
                       )}
                     >
@@ -313,7 +314,7 @@ export function CompareAnomaliesCard({
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/40 sm:px-5"
       >
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-soft">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-soft">
           {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           {anomalies.length > 0
             ? `Изменений: ${formatNumber(anomalies.length)}`
@@ -321,27 +322,27 @@ export function CompareAnomaliesCard({
         </span>
       </button>
       {!open ? null : anomalies.length === 0 ? (
-        <p className="border-t border-line/70 px-4 py-5 text-[12px] text-muted sm:px-5">
+        <p className="border-t border-line/70 px-4 py-5 text-xs text-muted sm:px-5">
           Резких изменений сумм между выбранными датами не обнаружено.
         </p>
       ) : (
         <div className="max-h-[420px] overflow-auto border-t border-line/70">
-          <table className="w-full min-w-[640px] border-separate border-spacing-0 text-[12px]">
+          <table className="w-full min-w-[640px] border-separate border-spacing-0 text-xs">
             <thead>
               <tr>
-                <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={tableHeadCellClass}>
                   Договор
                 </th>
-                <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={tableHeadCellClass}>
                   Показатель
                 </th>
-                <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={cn(tableHeadCellClass, 'text-right')}>
                   Было
                 </th>
-                <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={cn(tableHeadCellClass, 'text-right')}>
                   Стало
                 </th>
-                <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <th className={cn(tableHeadCellClass, 'text-right')}>
                   Изменение
                 </th>
               </tr>
@@ -353,30 +354,30 @@ export function CompareAnomaliesCard({
                     <p className="truncate font-medium text-ink" title={item.title}>
                       {item.title}
                     </p>
-                    <p className="mt-0.5 truncate text-[10px] text-muted" title={item.detail}>
+                    <p className="mt-0.5 truncate text-meta text-muted" title={item.detail}>
                       {item.detail}
                     </p>
                   </td>
-                  <td className="border-b border-line/60 px-3 py-2 text-ink-soft">
+                  <td className={tableCellClass}>
                     {item.fieldLabel}
                   </td>
                   <td
-                    className="border-b border-line/60 px-3 py-2 text-right tabular-nums text-ink-soft"
+                    className={cn(tableCellClass, 'text-right tabular-nums')}
                     title={formatMoney(item.baseValue)}
                   >
                     {formatMoneyCompact(item.baseValue)}
                   </td>
                   <td
-                    className="border-b border-line/60 px-3 py-2 text-right tabular-nums text-ink"
+                    className={cn(tableCellClass, 'text-right tabular-nums text-ink')}
                     title={formatMoney(item.compareValue)}
                   >
                     {formatMoneyCompact(item.compareValue)}
                   </td>
-                  <td className="border-b border-line/60 px-3 py-2 text-right">
+                  <td className={cn(tableCellClass, 'text-right')}>
                     <p className={cn('font-medium tabular-nums', deltaTone(item.delta))}>
                       {signedMoneyCompact(item.delta)}
                     </p>
-                    <p className={cn('text-[10px] tabular-nums', deltaTone(item.delta))}>
+                    <p className={cn('text-meta tabular-nums', deltaTone(item.delta))}>
                       {signedPercent(item.percent)}
                     </p>
                   </td>

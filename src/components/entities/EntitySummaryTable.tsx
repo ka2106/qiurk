@@ -7,11 +7,8 @@ import { cn } from '../../lib/cn';
 import { formatMoney, formatNumber, formatPercent } from '../../lib/format';
 import type { TableDensity } from '../../lib/tableSettings';
 import { EmptyState } from '../ui/Feedback';
+import { tableCellClass, tableHeadCellClass } from '../ui/tableStyles';
 import { Tooltip } from '../ui/Tooltip';
-
-const thClass =
-  'sticky top-0 z-10 border-b border-line bg-surface-2 px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted';
-const tdClass = 'border-b border-line/60 px-3 py-2.5 align-middle text-[12px] text-ink-soft';
 
 type EntitySortKey =
   | 'name'
@@ -41,29 +38,28 @@ function SortableTh({
 
   return (
     <th
-      className={cn(thClass, alignRight && 'text-right')}
+      className={cn(tableHeadCellClass, alignRight && 'text-right')}
       aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
     >
-      <Tooltip content={`Сортировать: ${label}`}>
-        <button
-          type="button"
-          onClick={() => onSort(sortKey)}
-          aria-label={`Сортировать: ${label}`}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors hover:text-ink',
-            active ? 'text-accent' : 'text-muted',
-          )}
-        >
-          {label}
-          {active ? (
-            sort.desc ? (
-              <ChevronDown size={13} className="shrink-0" />
-            ) : (
-              <ChevronUp size={13} className="shrink-0" />
-            )
-          ) : null}
-        </button>
-      </Tooltip>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        aria-label={`Сортировать: ${label}`}
+        className={cn(
+          'inline-flex items-center gap-1.5 text-meta font-semibold uppercase tracking-label transition-colors hover:text-ink',
+          alignRight && 'justify-end',
+          active ? 'text-accent' : 'text-muted',
+        )}
+      >
+        {label}
+        {active ? (
+          sort.desc ? (
+            <ChevronDown size={13} className="shrink-0" />
+          ) : (
+            <ChevronUp size={13} className="shrink-0" />
+          )
+        ) : null}
+      </button>
     </th>
   );
 }
@@ -89,7 +85,7 @@ export function EntitySummaryTable({
     key: 'cost',
     desc: true,
   });
-  const cellClass = cn(tdClass, density === 'compact' && 'py-1.5');
+  const cellClass = cn(tableCellClass, density === 'compact' && 'py-1.5');
   const show = (columnId: string) => !hiddenColumns.has(columnId);
 
   const sortedRows = useMemo(() => {
@@ -118,7 +114,7 @@ export function EntitySummaryTable({
 
   return (
     <div className="max-h-[560px] overflow-auto">
-      <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[12px]">
+      <table className="w-full min-w-[960px] border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
             <SortableTh
@@ -225,34 +221,28 @@ export function EntitySummaryTable({
                             {row.name}
                           </button>
                         </Tooltip>
-                        <Tooltip
-                          content={
-                            kind === 'contractor' ? 'Карточка подрядчика' : 'Карточка объекта'
-                          }
+                        <button
+                          type="button"
+                          aria-label={cardTitle}
+                          title={cardTitle}
+                          onClick={openCard}
+                          className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
                         >
-                          <button
-                            type="button"
-                            aria-label={cardTitle}
-                            onClick={openCard}
-                            className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
-                          >
-                            {kind === 'contractor' ? (
-                              <Building2 size={13} />
-                            ) : (
-                              <MapPin size={13} />
-                            )}
-                          </button>
-                        </Tooltip>
+                          {kind === 'contractor' ? (
+                            <Building2 size={14} />
+                          ) : (
+                            <MapPin size={14} />
+                          )}
+                        </button>
                       </>
                     ) : (
-                      <Tooltip content={`Открыть договоры: ${row.name}`}>
-                        <Link
-                          to={contractsLink(kind, row.name)}
-                          className="block min-w-0 max-w-[320px] truncate font-medium text-ink transition-colors hover:text-accent hover:underline"
-                        >
-                          {row.name}
-                        </Link>
-                      </Tooltip>
+                      <Link
+                        to={contractsLink(kind, row.name)}
+                        title={`Открыть договоры: ${row.name}`}
+                        className="block min-w-0 max-w-[320px] truncate font-medium text-ink transition-colors hover:text-accent hover:underline"
+                      >
+                        {row.name}
+                      </Link>
                     )}
                   </div>
                 </td>

@@ -68,6 +68,7 @@ import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { DatePicker } from '../components/ui/DatePicker';
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
+import { tableCellClass, tableHeadCellClass } from '../components/ui/tableStyles';
 import { ExportActions } from '../components/ui/ExportActions';
 import type { Ks2StatusChange } from '../lib/snapshotCompare';
 import { resolvePresetSnapshotDate } from '../lib/snapshotPresets';
@@ -160,16 +161,16 @@ function Ks2MetricTile({
 }) {
   return (
     <div className="rounded-xl border border-line bg-surface-2/30 p-3">
-      <p className="text-[10px] uppercase tracking-[0.08em] text-muted">{label}</p>
-      <p className={cn('mt-1 text-[15px] font-semibold tabular-nums text-ink', tone)}>
+      <p className="text-meta uppercase tracking-label text-muted">{label}</p>
+      <p className={cn('mt-1 text-title font-semibold tabular-nums text-ink', tone)}>
         {signedCount(count)} шт.
       </p>
       {money !== undefined ? (
-        <p className={cn('mt-0.5 text-[11px] tabular-nums text-muted', tone)}>
+        <p className={cn('mt-0.5 text-meta tabular-nums text-muted', tone)}>
           {signedMoney(money)}
         </p>
       ) : null}
-      {hint ? <p className="mt-0.5 text-[10px] text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 text-meta text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -195,7 +196,7 @@ function DiffList({
         : 'text-warning';
   return (
     <div className="min-w-0">
-      <p className={cn('mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]', toneClass)}>
+      <p className={cn('mb-1.5 text-meta font-semibold uppercase tracking-label', toneClass)}>
         {title} · {formatNumber(items.length)}
       </p>
       <div className="max-h-[320px] overflow-auto rounded-xl border border-line">
@@ -205,19 +206,19 @@ function DiffList({
               <>
                 <p className="font-medium text-ink">{item.title}</p>
                 {item.detail ? (
-                  <p className="mt-0.5 text-[11px] text-muted">{item.detail}</p>
+                  <p className="mt-0.5 text-meta text-muted">{item.detail}</p>
                 ) : null}
                 {item.before ? (
-                  <p className="mt-1 text-[11px] text-muted">Было: {item.before}</p>
+                  <p className="mt-1 text-meta text-muted">Было: {item.before}</p>
                 ) : null}
                 {item.after ? (
-                  <p className="mt-0.5 text-[11px] text-ink-soft">Стало: {item.after}</p>
+                  <p className="mt-0.5 text-meta text-ink-soft">Стало: {item.after}</p>
                 ) : null}
               </>
             );
             const clickable = Boolean(onOpen && item.idA !== null && item.idA !== undefined);
             return (
-              <li key={item.key} className="text-[12px]">
+              <li key={item.key} className="text-xs">
                 {clickable ? (
                   <button
                     type="button"
@@ -236,7 +237,7 @@ function DiffList({
         </ul>
       </div>
       {items.length > MAX_ITEMS ? (
-        <p className="mt-1 text-[10.5px] text-muted">
+        <p className="mt-1 text-meta text-muted">
           Показаны первые {MAX_ITEMS} из {formatNumber(items.length)}
         </p>
       ) : null}
@@ -274,14 +275,14 @@ function DiffSection({
             {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </span>
           <span className="min-w-0">
-            <span className="block text-[15px] font-semibold text-ink">{title}</span>
+            <span className="block text-title font-semibold text-ink">{title}</span>
             <span className="mt-0.5 block text-xs text-muted">
               {formatSnapshotDate(baseDate, latestDate)} →{' '}
               {formatSnapshotDate(compareDate, latestDate)}
             </span>
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="flex flex-wrap items-center gap-2 text-meta">
           <span className="rounded-full bg-success-soft px-2.5 py-1 font-medium text-success">
             + {formatNumber(diff.added.length)}
           </span>
@@ -295,7 +296,7 @@ function DiffSection({
       </button>
       {open ? (
         total === 0 ? (
-          <p className="border-t border-line/70 px-4 py-5 text-[12px] text-muted sm:px-5">
+          <p className="border-t border-line/70 px-4 py-5 text-xs text-muted sm:px-5">
             Изменений нет
           </p>
         ) : (
@@ -611,7 +612,7 @@ export function AnalyticsPage() {
       label: 'Оплачено',
       metric: metric('paid'),
       icon: Banknote,
-      tone: 'success',
+      tone: 'accent',
       deltas: [{ value: metric('paid').delta, format: 'money' }],
     },
     {
@@ -619,7 +620,7 @@ export function AnalyticsPage() {
       label: 'Закрыто',
       metric: metric('closed'),
       icon: PieChart,
-      tone: 'accent',
+      tone: 'neutral',
       deltas: [{ value: metric('closed').delta, format: 'money' }],
     },
     {
@@ -628,7 +629,7 @@ export function AnalyticsPage() {
       metric: remainderMetric,
       icon: CircleDollarSign,
       tone: remainderMetric.compare < 0 ? 'danger' : 'warning',
-      deltas: [{ value: remainderMetric.delta, format: 'money' }],
+      deltas: [{ value: remainderMetric.delta, format: 'money', invert: true }],
     },
   ];
 
@@ -649,7 +650,7 @@ export function AnalyticsPage() {
       label: 'КС2',
       metric: metric('ks2Sum'),
       icon: ClipboardList,
-      tone: 'info',
+      tone: 'neutral',
       deltas: [
         { value: metric('ks2Sum').delta, format: 'money' },
         { value: metric('ks2Count').delta, format: 'number', suffix: ' шт.' },
@@ -660,7 +661,7 @@ export function AnalyticsPage() {
       label: 'УПД',
       metric: metric('updSum'),
       icon: FileCheck2,
-      tone: 'success',
+      tone: 'neutral',
       deltas: [
         { value: metric('updSum').delta, format: 'money' },
         { value: metric('updCount').delta, format: 'number', suffix: ' шт.' },
@@ -682,7 +683,7 @@ export function AnalyticsPage() {
       label: 'КС2 в работе',
       metric: metric('ks2WorkSum'),
       icon: Clock,
-      tone: 'info',
+      tone: 'neutral',
       deltas: [
         { value: metric('ks2WorkSum').delta, format: 'money' },
         { value: metric('ks2WorkCount').delta, format: 'number', suffix: ' шт.' },
@@ -695,7 +696,7 @@ export function AnalyticsPage() {
       icon: Hourglass,
       tone: 'warning',
       deltas: [
-        { value: metric('ks2Awaiting').delta, format: 'number', suffix: ' шт.' },
+        { value: metric('ks2Awaiting').delta, format: 'number', suffix: ' шт.', invert: true },
       ],
     },
   ];
@@ -981,7 +982,7 @@ export function AnalyticsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Аналитика"
         actions={
@@ -1005,28 +1006,29 @@ export function AnalyticsPage() {
       ) : (
         <>
           <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-2/40 px-3 text-[12px] text-muted">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-2/40 px-3 text-xs text-muted">
                 Данные на:
                 <span className="font-semibold text-ink">{dateLabel(latestDate)}</span>
               </span>
               {dates.length > 1 ? (
                 <Button
                   type="button"
-                  variant={compareMode ? 'primary' : 'secondary'}
+                  variant={compareMode ? 'soft' : 'secondary'}
                   size="sm"
+                  aria-pressed={compareMode}
                   onClick={toggleCompareMode}
                 >
                   <GitCompareArrows size={14} />
                   {compareMode ? 'Сравнение включено' : 'Сравнить с датой'}
                 </Button>
               ) : (
-                <p className="text-[11px] text-muted">
+                <p className="text-meta text-muted">
                   Доступен только один снимок — сравнение появится после следующей даты.
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] text-muted">Сравнить с</span>
+              <div className="flex flex-wrap items-center gap-2 border-l border-line pl-3">
+                <span className="text-meta text-muted">Сравнить с</span>
                 <DatePicker
                   value={compareMode ? effectiveCompareDate : ''}
                   onChange={changeCompareDate}
@@ -1040,8 +1042,11 @@ export function AnalyticsPage() {
                 />
                 <Button
                   type="button"
-                  variant={compareMode && effectiveCompareDate === weekPresetDate ? 'primary' : 'secondary'}
+                  variant={
+                    compareMode && effectiveCompareDate === weekPresetDate ? 'soft' : 'ghost'
+                  }
                   size="sm"
+                  aria-pressed={compareMode && effectiveCompareDate === weekPresetDate}
                   onClick={() => applyPreset('week')}
                   disabled={!weekPresetDate}
                 >
@@ -1049,8 +1054,11 @@ export function AnalyticsPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant={compareMode && effectiveCompareDate === monthPresetDate ? 'primary' : 'secondary'}
+                  variant={
+                    compareMode && effectiveCompareDate === monthPresetDate ? 'soft' : 'ghost'
+                  }
                   size="sm"
+                  aria-pressed={compareMode && effectiveCompareDate === monthPresetDate}
                   onClick={() => applyPreset('month')}
                   disabled={!monthPresetDate}
                 >
@@ -1095,10 +1103,10 @@ export function AnalyticsPage() {
             <>
               <section aria-label="Показатели договоров" className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <h2 className="text-meta font-semibold uppercase tracking-label text-muted">
                     Договоры
                   </h2>
-                  <span className="text-[11px] tabular-nums text-muted">
+                  <span className="text-meta tabular-nums text-muted">
                     {compareMode && baseData
                       ? `${dateLabel(baseData.date)} → ${dateLabel(compareData.date)}`
                       : dateLabel(compareData.date)}
@@ -1113,10 +1121,10 @@ export function AnalyticsPage() {
 
               <section aria-label="Показатели закрытий" className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <h2 className="text-meta font-semibold uppercase tracking-label text-muted">
                     Закрытия
                   </h2>
-                  <span className="text-[11px] tabular-nums text-muted">
+                  <span className="text-meta tabular-nums text-muted">
                     {compareMode && baseData
                       ? `${dateLabel(baseData.date)} → ${dateLabel(compareData.date)}`
                       : dateLabel(compareData.date)}
@@ -1216,36 +1224,36 @@ export function AnalyticsPage() {
                     )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-[12px] font-semibold text-ink">Статусы КС2</h3>
-                      <span className="text-[10.5px] text-muted">
+                      <h3 className="text-xs font-semibold text-ink">Статусы КС2</h3>
+                      <span className="text-meta text-muted">
                         Нажмите на статус, чтобы открыть раздел «Закрытия» с этим фильтром
                       </span>
                     </div>
                     <div className="mt-2 max-h-[320px] overflow-auto rounded-xl border border-line">
                       <table
                         className={cn(
-                          'w-full border-separate border-spacing-0 text-[12px]',
+                          'w-full border-separate border-spacing-0 text-xs',
                           hasComparison ? 'min-w-[680px]' : 'min-w-[460px]',
                         )}
                       >
                         <thead>
                           <tr>
-                            <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                            <th className={tableHeadCellClass}>
                               Статус
                             </th>
-                            <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                            <th className={cn(tableHeadCellClass, 'text-right')}>
                               {dateLabel(compareData.date)}, шт.
                             </th>
                             {hasComparison ? (
-                              <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              <th className={cn(tableHeadCellClass, 'text-right')}>
                                 Δ шт.
                               </th>
                             ) : null}
-                            <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                            <th className={cn(tableHeadCellClass, 'text-right')}>
                               {dateLabel(compareData.date)}, сумма
                             </th>
                             {hasComparison ? (
-                              <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              <th className={cn(tableHeadCellClass, 'text-right')}>
                                 Δ сумма
                               </th>
                             ) : null}
@@ -1267,9 +1275,9 @@ export function AnalyticsPage() {
                                   }
                                 }}
                                 title={`Открыть в «Закрытиях»: ${item.status}`}
-                                className="cursor-pointer outline-none transition-colors hover:bg-surface-2/40 focus-visible:bg-accent-soft/40"
+                                    className="cursor-pointer outline-none transition-colors hover:bg-surface-2/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                               >
-                                <td className="border-b border-line/60 px-3 py-2 font-medium text-ink">
+                                <td className={cn(tableCellClass, 'font-medium text-ink')}>
                                   {item.status}
                                 </td>
                                 <td className="border-b border-line/60 px-2.5 py-2 text-right tabular-nums text-ink">
@@ -1315,7 +1323,7 @@ export function AnalyticsPage() {
                         type="button"
                         onClick={() => setTransitionsOpen((value) => !value)}
                         aria-expanded={transitionsOpen}
-                        className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink"
                       >
                         {transitionsOpen ? (
                           <ChevronDown size={15} />
@@ -1328,32 +1336,32 @@ export function AnalyticsPage() {
                         <button
                           type="button"
                           onClick={() => setTransitionFilter(null)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-accent/35 bg-accent-soft/60 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent-soft"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-accent/35 bg-accent-soft/60 px-2.5 py-1 text-meta font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent-soft"
                         >
                           Переход: {activeTransition.from} → {activeTransition.to}
                           <X size={12} />
                         </button>
                       ) : (
-                        <span className="text-[10.5px] text-muted">
+                        <span className="text-meta text-muted">
                           Раскройте список и выберите переход, чтобы отфильтровать статусы и КС2
                         </span>
                       )}
                     </div>
                     {transitionsOpen ? (
                       <div className="mt-2 overflow-x-auto rounded-xl border border-line">
-                        <table className="w-full min-w-[460px] border-separate border-spacing-0 text-[12px]">
+                        <table className="w-full min-w-[460px] border-separate border-spacing-0 text-xs">
                           <thead>
                             <tr>
-                              <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              <th className={tableHeadCellClass}>
                                 Было
                               </th>
-                              <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              <th className={tableHeadCellClass}>
                                 Стало
                               </th>
-                              <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              <th className={cn(tableHeadCellClass, 'text-right')}>
                                 Документов
                               </th>
-                              <th className="border-b border-line bg-surface-2/80 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              <th className={cn(tableHeadCellClass, 'text-right')}>
                                 Сумма
                               </th>
                             </tr>
@@ -1368,20 +1376,20 @@ export function AnalyticsPage() {
                                   onClick={() => setTransitionFilter(active ? null : key)}
                                   title="Нажмите, чтобы отфильтровать статусы и показать конкретные КС2"
                                   className={cn(
-                                    'cursor-pointer transition-colors hover:bg-surface-2/40',
+                                    'cursor-pointer outline-none transition-colors hover:bg-surface-2/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                                     active && 'bg-accent-soft/50',
                                   )}
                                 >
-                                  <td className="border-b border-line/60 px-3 py-2 text-ink-soft">
+                                  <td className={tableCellClass}>
                                     {transition.from}
                                   </td>
-                                  <td className="border-b border-line/60 px-3 py-2 font-medium text-ink">
+                                  <td className={cn(tableCellClass, 'font-medium text-ink')}>
                                     {transition.to}
                                   </td>
-                                  <td className="border-b border-line/60 px-3 py-2 text-right tabular-nums text-ink">
+                                  <td className={cn(tableCellClass, 'text-right tabular-nums text-ink')}>
                                     {formatNumber(transition.count)}
                                   </td>
-                                  <td className="border-b border-line/60 px-3 py-2 text-right tabular-nums text-ink">
+                                  <td className={cn(tableCellClass, 'text-right tabular-nums text-ink')}>
                                     {formatMoney(transition.sum)}
                                   </td>
                                 </tr>
@@ -1393,7 +1401,7 @@ export function AnalyticsPage() {
                     ) : null}
                   </div>
                   ) : (
-                    <div className="border-t border-line px-4 py-3 text-[12px] text-muted sm:px-5">
+                    <div className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
                       Смен статусов КС2 между выбранными датами нет.
                     </div>
                   )
@@ -1406,7 +1414,7 @@ export function AnalyticsPage() {
                         type="button"
                         onClick={() => setKs2ChangesOpen((value) => !value)}
                         aria-expanded={ks2ChangesOpen}
-                        className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink"
                       >
                         {ks2ChangesOpen ? (
                           <ChevronDown size={15} />
@@ -1419,7 +1427,7 @@ export function AnalyticsPage() {
                       <button
                         type="button"
                         onClick={() => setTransitionFilter(null)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-accent/35 bg-accent-soft/60 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent-soft"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-accent/35 bg-accent-soft/60 px-2.5 py-1 text-meta font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent-soft"
                       >
                         {activeTransition.from} → {activeTransition.to}
                         <X size={12} />
@@ -1427,25 +1435,25 @@ export function AnalyticsPage() {
                     </div>
                     {ks2ChangesOpen ? (
                       visibleKs2StatusChanges.length === 0 ? (
-                        <p className="mt-2 text-[11px] text-muted">
+                        <p className="mt-2 text-meta text-muted">
                           Для выбранного перехода изменивших статус КС2 нет.
                         </p>
                       ) : (
                         <>
                           <div className="mt-2 max-h-[320px] overflow-auto rounded-xl border border-line">
-                            <table className="w-full min-w-[680px] border-separate border-spacing-0 text-[12px]">
+                            <table className="w-full min-w-[680px] border-separate border-spacing-0 text-xs">
                               <thead>
                                 <tr>
-                                  <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                                  <th className={tableHeadCellClass}>
                                     КС2
                                   </th>
-                                  <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                                  <th className={tableHeadCellClass}>
                                     Было
                                   </th>
-                                  <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                                  <th className={tableHeadCellClass}>
                                     Стало
                                   </th>
-                                  <th className="sticky top-0 z-10 border-b border-line bg-surface-2/95 px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                                  <th className={cn(tableHeadCellClass, 'text-right')}>
                                     Сумма
                                   </th>
                                 </tr>
@@ -1463,23 +1471,23 @@ export function AnalyticsPage() {
                                       }
                                     }}
                                     title="Открыть карточку договора"
-                                    className="cursor-pointer outline-none transition-colors hover:bg-surface-2/40 focus-visible:bg-accent-soft/40"
+                                className="cursor-pointer outline-none transition-colors hover:bg-surface-2/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                                   >
                                     <td className="max-w-[360px] border-b border-line/60 px-3 py-2">
                                       <p className="break-words font-medium text-ink">
                                         {change.title}
                                       </p>
-                                      <p className="mt-0.5 break-words text-[10.5px] text-muted">
+                                      <p className="mt-0.5 break-words text-meta text-muted">
                                         {change.detail}
                                       </p>
                                     </td>
-                                    <td className="border-b border-line/60 px-3 py-2 text-ink-soft">
+                                    <td className={tableCellClass}>
                                       {change.from}
                                     </td>
-                                    <td className="border-b border-line/60 px-3 py-2 font-medium text-ink">
+                                    <td className={cn(tableCellClass, 'font-medium text-ink')}>
                                       {change.to}
                                     </td>
-                                    <td className="border-b border-line/60 px-3 py-2 text-right tabular-nums text-ink">
+                                    <td className={cn(tableCellClass, 'text-right tabular-nums text-ink')}>
                                       {formatMoney(change.sum)}
                                     </td>
                                   </tr>
@@ -1488,7 +1496,7 @@ export function AnalyticsPage() {
                             </table>
                           </div>
                           {visibleKs2StatusChanges.length > MAX_ITEMS ? (
-                            <p className="mt-1 text-[10.5px] text-muted">
+                            <p className="mt-1 text-meta text-muted">
                               Показаны первые {MAX_ITEMS} из{' '}
                               {formatNumber(visibleKs2StatusChanges.length)}
                             </p>

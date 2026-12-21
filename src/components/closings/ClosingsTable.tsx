@@ -8,6 +8,7 @@ import { statusLabel, statusTone } from '../../lib/status';
 import type { TableDensity } from '../../lib/tableSettings';
 import { Badge } from '../ui/Badge';
 import { SortableTh } from '../ui/SortableTh';
+import { tableCellClass, tableHeadCellClass } from '../ui/tableStyles';
 import { Tooltip } from '../ui/Tooltip';
 import {
   CLOSING_COLUMN_LABELS,
@@ -16,10 +17,6 @@ import {
   type ClosingDocRow,
   type ClosingSortKey,
 } from './closingsModel';
-
-const thClass =
-  'sticky top-0 z-10 whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-muted';
-const tdClass = 'border-b border-line/60 px-3 py-2.5 align-middle text-[12px] text-ink-soft';
 
 export interface ClosingsTableProps {
   rows: ClosingDocRow[];
@@ -52,7 +49,7 @@ export function ClosingsTable({
 }: ClosingsTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowHeight = density === 'compact' ? 40 : 46;
-  const cellClass = cn(tdClass, density === 'compact' && 'py-1.5');
+  const cellClass = cn(tableCellClass, density === 'compact' && 'py-1.5');
   const show = (key: ClosingSortKey) => !hiddenColumns.has(key);
   const visibleColumns = CLOSING_COLUMN_ORDER.filter(show);
   const tableMinWidth = Math.max(
@@ -88,7 +85,7 @@ export function ClosingsTable({
       className="table-scroll h-[min(68vh,760px)] min-h-[420px] overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30"
     >
       <table
-        className="w-full table-fixed border-separate border-spacing-0 text-[12px]"
+        className="w-full table-fixed border-separate border-spacing-0 text-xs"
         style={{ minWidth: tableMinWidth }}
       >
         <colgroup>
@@ -105,7 +102,7 @@ export function ClosingsTable({
                 sortKey={key}
                 sort={sort}
                 onSort={onSort}
-                className={thClass}
+                className={tableHeadCellClass}
                 alignRight={key === 'amount' || key === 'status'}
               />
             ))}
@@ -164,9 +161,9 @@ export function ClosingsTable({
                           type="button"
                           aria-label={`Открыть карточку объекта: ${doc.object}`}
                           onClick={() => onOpenObjectCard(doc.object)}
-                          className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                          className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
                         >
-                          <MapPin size={13} />
+                          <MapPin size={14} />
                         </button>
                       </Tooltip>
                     </div>
@@ -202,9 +199,9 @@ export function ClosingsTable({
                           type="button"
                           aria-label={`Открыть карточку подрядчика: ${doc.contractor}`}
                           onClick={() => onOpenContractorCard(doc.contractor)}
-                          className="grid size-6 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                          className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent"
                         >
-                          <Building2 size={13} />
+                          <Building2 size={14} />
                         </button>
                       </Tooltip>
                     </div>

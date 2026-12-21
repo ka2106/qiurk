@@ -49,12 +49,13 @@ const ROW_BORDER_COLOR = '#E8ECF2';
 const TEXT_COLOR = '#1F2937';
 const MUTED_COLOR = '#667085';
 
+// Печатная палитра повторяет семантику UI-токенов с контрастными оттенками для бумаги.
 const TILE_TONES = [
-  { accent: '#4F46E5', soft: '#EEF2FF' },
-  { accent: '#027A48', soft: '#ECFDF3' },
-  { accent: '#175CD3', soft: '#EFF8FF' },
-  { accent: '#B54708', soft: '#FFFAEB' },
-  { accent: '#B42318', soft: '#FEF3F2' },
+  { accent: '#4F46E5', soft: '#EEF0FF' },
+  { accent: '#047857', soft: '#E7F8F1' },
+  { accent: '#0E7490', soft: '#E6F6FA' },
+  { accent: '#92400E', soft: '#FDF5E6' },
+  { accent: '#B42318', soft: '#FDEEEE' },
   { accent: '#475467', soft: '#F2F4F7' },
 ];
 

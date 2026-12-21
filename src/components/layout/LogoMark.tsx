@@ -10,14 +10,13 @@ export function LogoMark({ className }: { className?: string }) {
       )}
     >
       <svg viewBox="0 0 24 24" fill="none" className="size-5">
+        <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="2.1" />
         <path
-          d="M6 18V7.5A1.5 1.5 0 0 1 7.5 6h9A1.5 1.5 0 0 1 18 7.5V14a1.5 1.5 0 0 1-1.5 1.5H10L6 18Z"
+          d="M13.8 13.8 19 19"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="2.4"
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
-        <path d="M9 9.5h6M9 12.5h3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
     </span>
   );

@@ -1,9 +1,15 @@
 import * as Checkbox from '@radix-ui/react-checkbox';
 import * as Popover from '@radix-ui/react-popover';
-import { Check, SlidersHorizontal, X } from 'lucide-react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import type { TableSettings } from '../../hooks/useTableSettings';
-import { cn } from '../../lib/cn';
-import { COLUMN_LABELS, TOGGLEABLE_COLUMNS } from '../../lib/tableSettings';
+import { COLUMN_LABELS, TOGGLEABLE_COLUMNS, type TableDensity } from '../../lib/tableSettings';
+import { Button } from '../ui/Button';
+import { SegmentedControl } from '../ui/SegmentedControl';
+
+const DENSITY_OPTIONS: ReadonlyArray<{ value: TableDensity; label: string }> = [
+  { value: 'compact', label: 'Компактно' },
+  { value: 'comfortable', label: 'Комфортно' },
+];
 
 export function TableSettingsControls({
   settings,
@@ -19,66 +25,44 @@ export function TableSettingsControls({
 
   return (
     <>
-      <div className="flex h-10 items-center rounded-xl border border-line-strong bg-surface p-1 text-[12px] shadow-sm">
-        <button
-          type="button"
-          onClick={() => changeDensity('compact')}
-          aria-pressed={density === 'compact'}
-          className={cn(
-            'h-full rounded-lg px-3 font-medium transition-colors',
-            density === 'compact' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink',
-          )}
-        >
-          Компактно
-        </button>
-        <button
-          type="button"
-          onClick={() => changeDensity('comfortable')}
-          aria-pressed={density === 'comfortable'}
-          className={cn(
-            'h-full rounded-lg px-3 font-medium transition-colors',
-            density === 'comfortable'
-              ? 'bg-accent-soft text-accent'
-              : 'text-muted hover:text-ink',
-          )}
-        >
-          Комфортно
-        </button>
-      </div>
+      <SegmentedControl<TableDensity>
+        value={density}
+        options={DENSITY_OPTIONS}
+        onChange={changeDensity}
+        ariaLabel="Плотность таблицы"
+        size="md"
+        className="h-10"
+      />
 
       <Popover.Root>
         <Popover.Trigger asChild>
-          <button
-            type="button"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink-soft shadow-sm transition-colors hover:-translate-y-px hover:shadow-card hover:text-ink"
-          >
-            <SlidersHorizontal size={13} />
+          <Button variant="secondary" size="md" className="px-3.5 text-control text-ink-soft">
+            <SlidersHorizontal size={14} />
             Колонки
             {visibleCount < columns.length ? (
-              <span className="rounded-full bg-surface-2 px-1.5 text-[10px] tabular-nums text-muted">
+              <span className="rounded-full bg-surface-2 px-1.5 text-meta tabular-nums text-muted">
                 {visibleCount}
               </span>
             ) : null}
-          </button>
+          </Button>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
             align="end"
             sideOffset={6}
             collisionPadding={12}
-            className="pop-in z-50 w-[220px] rounded-2xl border border-line bg-surface p-2 shadow-pop outline-none"
+            className="pop-in z-50 w-[220px] rounded-card border border-line bg-surface p-2 shadow-pop outline-none"
           >
             <div className="flex items-center justify-between px-2 pb-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+              <span className="text-meta font-semibold uppercase tracking-label text-muted">
                 Колонки
               </span>
               {visibleCount < columns.length ? (
                 <button
                   type="button"
                   onClick={showAllColumns}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium text-accent hover:underline"
+                  className="inline-flex items-center gap-1 text-meta font-medium text-accent hover:underline"
                 >
-                  <X size={11} />
                   Показать все
                 </button>
               ) : null}
@@ -99,13 +83,13 @@ export function TableSettingsControls({
                         toggleColumn(columnId);
                       }
                     }}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[12px] text-ink-soft outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-ink-soft outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                   >
                     <Checkbox.Root
                       checked={visible}
                       onCheckedChange={() => toggleColumn(columnId)}
                       onClick={(event) => event.stopPropagation()}
-                      className="grid size-4 shrink-0 place-items-center rounded-[5px] border border-line-strong bg-surface outline-none transition-all data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-on-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+                      className="grid size-4 shrink-0 place-items-center rounded-md border border-line-strong bg-surface outline-none transition-all data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-on-accent focus-visible:ring-2 focus-visible:ring-accent/30"
                     >
                       <Checkbox.Indicator>
                         <Check size={11} strokeWidth={3.5} />

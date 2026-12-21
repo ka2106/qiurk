@@ -227,22 +227,23 @@ export interface StatusToneColors {
   fill: string;
 }
 
+// Экспортная палитра согласована с UI-токенами (контрастные оттенки для таблиц и печати).
 export const STATUS_TONE_COLORS: Record<Tone, StatusToneColors> = {
   neutral: { font: 'FF475467', fill: 'FFF2F4F7' },
-  accent: { font: 'FF4338CA', fill: 'FFEEF2FF' },
-  success: { font: 'FF027A48', fill: 'FFECFDF3' },
-  warning: { font: 'FFB54708', fill: 'FFFFFAEB' },
-  danger: { font: 'FFB42318', fill: 'FFFEF3F2' },
-  info: { font: 'FF175CD3', fill: 'FFEFF8FF' },
+  accent: { font: 'FF4338CA', fill: 'FFEEF0FF' },
+  success: { font: 'FF047857', fill: 'FFE7F8F1' },
+  warning: { font: 'FF92400E', fill: 'FFFDF5E6' },
+  danger: { font: 'FFB42318', fill: 'FFFDEEEE' },
+  info: { font: 'FF0E7490', fill: 'FFE6F6FA' },
 };
 
 export const STATUS_TONE_HEX: Record<Tone, string> = {
   neutral: '#475467',
   accent: '#4338CA',
-  success: '#027A48',
-  warning: '#B54708',
+  success: '#047857',
+  warning: '#92400E',
   danger: '#B42318',
-  info: '#175CD3',
+  info: '#0E7490',
 };
 
 export function statusColors(value: string): StatusToneColors {

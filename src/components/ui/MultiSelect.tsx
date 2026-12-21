@@ -58,6 +58,10 @@ export function MultiSelect({
       : selected.length === 1
         ? selected[0]
         : `Выбрано: ${selected.length}`;
+  const selectedSummary =
+    selected.length <= 3 ? selected.join(', ') : `выбрано: ${formatNumber(selected.length)}`;
+  const tileAriaLabel =
+    selected.length > 0 ? `${tile?.label ?? ''}: ${selectedSummary}` : `${tile?.label ?? ''}: выберите значение`;
 
   function toggle(value: string) {
     if (selectedSet.has(value)) onChange(selected.filter((item) => item !== value));
@@ -75,19 +79,13 @@ export function MultiSelect({
       {tile ? (
         <Tooltip
           content={
-            selected.length > 0
-              ? `${tile.label}: ${selected.join(', ')}`
-              : `${tile.label}: нажмите для выбора`
+            selected.length > 0 ? `${tile.label}: ${selectedSummary}` : tile.label
           }
         >
           <Popover.Trigger asChild>
             <button
               type="button"
-              aria-label={
-                selected.length > 0
-                  ? `${tile.label}: ${selected.join(', ')}`
-                  : `${tile.label}: нажмите для выбора`
-              }
+              aria-label={tileAriaLabel}
               className={cn(
                 tileInteractiveClass,
                 'data-[state=open]:border-accent data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
@@ -106,7 +104,7 @@ export function MultiSelect({
                 <span className={tileLabelRowClass}>
                   <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>{tile.label}</span>
                   {selected.length > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-none tabular-nums text-on-accent shadow-sm">
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-meta font-semibold leading-none tabular-nums text-on-accent">
                       {formatNumber(selected.length)}
                     </span>
                   ) : null}
@@ -114,9 +112,7 @@ export function MultiSelect({
                 <span className={tileValueClass}>{tile.value}</span>
                 <span className={tileHintClass}>
                   {selected.length > 0
-                    ? selected.length === 1
-                      ? selected[0]
-                      : `выбрано: ${formatNumber(selected.length)}`
+                    ? selectedSummary
                     : tile.hint ?? '\u00A0'}
                 </span>
               </span>
@@ -128,11 +124,11 @@ export function MultiSelect({
           </Popover.Trigger>
         </Tooltip>
       ) : (
-        <Tooltip content={selected.length > 0 ? selected.join(', ') : placeholder}>
+        <Tooltip content={selected.length > 0 ? selectedSummary : placeholder}>
           <Popover.Trigger asChild>
             <button
               type="button"
-              aria-label={selected.length > 0 ? selected.join(', ') : placeholder}
+              aria-label={selected.length > 0 ? selectedSummary : placeholder}
               className={cn(
                 controlClass,
                 'group flex cursor-pointer items-center justify-between gap-2 text-left transition-all duration-150 data-[state=open]:border-accent data-[state=open]:bg-surface data-[state=open]:ring-4 data-[state=open]:ring-accent/15',
@@ -142,7 +138,7 @@ export function MultiSelect({
               <span className="flex min-w-0 items-center gap-2">
                 <span className="truncate">{label}</span>
                 {selected.length > 1 ? (
-                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold leading-none tabular-nums text-accent">
+                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-meta font-semibold leading-none tabular-nums text-accent">
                     {formatNumber(selected.length)}
                   </span>
                 ) : null}
@@ -161,7 +157,7 @@ export function MultiSelect({
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          className="pop-in z-50 w-[var(--radix-popover-trigger-width)] min-w-[min(290px,calc(100vw-24px))] rounded-2xl border border-line bg-surface p-2 shadow-pop outline-none"
+          className="pop-in z-50 w-[var(--radix-popover-trigger-width)] min-w-[min(290px,calc(100vw-24px))] rounded-card border border-line bg-surface p-2 shadow-pop outline-none"
         >
           <div className="relative">
             <Search
@@ -174,7 +170,7 @@ export function MultiSelect({
               onChange={(event) => setQuery(event.target.value)}
               aria-label={searchPlaceholder}
               placeholder=""
-              className="h-9 w-full rounded-xl border border-line bg-surface-2/50 pl-8 pr-8 text-[12px] text-ink outline-none transition-all placeholder:text-muted/70 focus:border-accent focus:bg-surface focus:ring-4 focus:ring-accent/15"
+              className="h-9 w-full rounded-xl border border-line bg-surface-2/50 pl-8 pr-8 text-xs text-ink outline-none transition-all placeholder:text-muted focus:border-accent focus:bg-surface focus:ring-4 focus:ring-accent/15"
             />
             {query ? (
               <button
@@ -194,7 +190,7 @@ export function MultiSelect({
             aria-multiselectable
           >
             {filtered.length === 0 ? (
-              <p className="px-2 py-5 text-center text-[12px] text-muted">Ничего не найдено</p>
+              <p className="px-2 py-5 text-center text-xs text-muted">Ничего не найдено</p>
             ) : (
               filtered.map((option) => {
                 const checked = selectedSet.has(option);
@@ -212,17 +208,17 @@ export function MultiSelect({
                       }
                     }}
                     className={cn(
-                      'flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-[12px] outline-none transition-colors',
+                      'flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs outline-none transition-colors',
                       checked
                         ? 'bg-accent-soft/70 text-ink'
-                        : 'text-ink-soft hover:bg-surface-2 focus-visible:bg-surface-2',
+                        : 'text-ink-soft hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                     )}
                   >
                     <Checkbox.Root
                       checked={checked}
                       onCheckedChange={() => toggle(option)}
                       onClick={(event) => event.stopPropagation()}
-                      className="grid size-4 shrink-0 place-items-center rounded-[5px] border border-line-strong bg-surface outline-none transition-all data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-on-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+                      className="grid size-4 shrink-0 place-items-center rounded-md border border-line-strong bg-surface outline-none transition-all data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-on-accent focus-visible:ring-2 focus-visible:ring-accent/30"
                     >
                       <Checkbox.Indicator>
                         <Check size={11} strokeWidth={3.5} />
@@ -236,11 +232,11 @@ export function MultiSelect({
           </div>
 
           <div className="mt-1.5 flex items-center justify-between border-t border-line px-1.5 pt-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1.5 text-meta text-muted">
               {selected.length > 0 ? (
                 <>
                   Выбрано:
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold leading-none tabular-nums text-accent">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 text-meta font-semibold leading-none tabular-nums text-accent">
                     {formatNumber(selected.length)}
                   </span>
                 </>
@@ -252,7 +248,7 @@ export function MultiSelect({
               <button
                 type="button"
                 onClick={() => onChange([])}
-                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-meta font-medium text-accent transition-colors hover:bg-accent-soft"
               >
                 <X size={11} />
                 Очистить

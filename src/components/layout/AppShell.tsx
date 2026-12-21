@@ -34,7 +34,7 @@ const NAV_ITEMS: ReadonlyArray<{
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
   return cn(
-    'inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors',
+    'inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-control font-medium transition-colors',
     isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-2 hover:text-ink',
   );
 }
@@ -58,7 +58,7 @@ function DataStamp({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] text-muted xl:inline-flex',
+        'hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-meta text-muted xl:inline-flex',
         className,
       )}
     >
@@ -79,7 +79,7 @@ function DataStamp({ className }: { className?: string }) {
             formatValue={(date) => formatSnapshotDate(date, latestDate)}
             ariaLabel="Дата данных"
             className="inline-block"
-            triggerClassName="inline-flex h-7 w-auto max-w-[140px] cursor-pointer items-center justify-between gap-1.5 rounded-lg border border-transparent bg-transparent px-1.5 text-[11px] font-medium text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/30"
+            triggerClassName="inline-flex h-7 w-auto max-w-[140px] cursor-pointer items-center justify-between gap-1.5 rounded-lg border border-transparent bg-transparent px-1.5 text-meta font-medium text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/30"
           />
         </span>
       ) : (
@@ -103,7 +103,7 @@ function CisToggle() {
         onClick={toggleExcludeCis}
         aria-label={label}
         className={cn(
-          'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
+          'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors',
           excludeCis
             ? 'border-accent bg-accent-soft text-accent'
             : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
@@ -158,10 +158,10 @@ export function AppShell() {
           <NavLink to="/contracts" className="flex shrink-0 items-center gap-3">
             <LogoMark />
             <span className="min-w-0">
-              <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">
+              <span className="block text-lg font-semibold leading-tight tracking-tight text-ink">
                 QIURK
               </span>
-              <span className="block text-[10px] font-medium uppercase leading-tight tracking-[0.16em] text-muted">
+              <span className="block text-meta font-medium uppercase leading-tight tracking-brand text-muted">
                 Реестр договоров
               </span>
             </span>
@@ -218,7 +218,7 @@ export function AppShell() {
       </main>
 
       <footer className="border-t border-line/80">
-        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-muted sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-meta text-muted sm:px-6 lg:px-8">
           <FooterSummary />
           <span>
             {meta?.today ? `Выгрузка от ${formatDate(meta.today)}` : 'Источник: локальная выгрузка'}

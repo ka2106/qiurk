@@ -1,31 +1,38 @@
 import { Link } from 'react-router';
-import { PageHeader } from '../components/layout/PageHeader';
-import { Card } from '../components/ui/Card';
+import { ChartNoAxesCombined, FileText } from 'lucide-react';
+import { LogoMark } from '../components/layout/LogoMark';
+import { buttonClass } from '../components/ui/buttonStyles';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 export function NotFoundPage() {
   usePageTitle('Страница не найдена');
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Страница не найдена"
-        description="Такого раздела нет. Вернитесь к реестру договоров или откройте аналитику."
-      />
-      <Card className="flex flex-wrap items-center gap-3 p-5">
-        <Link
-          to="/contracts"
-          className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover"
-        >
-          К реестру договоров
-        </Link>
-        <Link
-          to="/analytics"
-          className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
-        >
-          Аналитика
-        </Link>
-      </Card>
+    <div className="grid min-h-[60vh] place-items-center py-8">
+      <div className="w-full max-w-lg rounded-card border border-line bg-surface p-6 text-center shadow-card sm:p-8">
+        <div className="mx-auto w-fit">
+          <LogoMark />
+        </div>
+        <p className="mt-4 text-meta font-semibold uppercase tracking-brand text-accent">
+          Ошибка 404
+        </p>
+        <h1 className="mt-1 text-[26px] font-semibold leading-tight text-ink">
+          Страница не найдена
+        </h1>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+          Такого раздела нет. Вернитесь к реестру договоров или откройте аналитику.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <Link to="/contracts" className={buttonClass({ variant: 'primary' })}>
+            <FileText size={16} />
+            К реестру договоров
+          </Link>
+          <Link to="/analytics" className={buttonClass({ variant: 'secondary' })}>
+            <ChartNoAxesCombined size={16} />
+            Аналитика
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

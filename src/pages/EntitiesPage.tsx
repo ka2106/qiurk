@@ -5,7 +5,6 @@ import {
   Building2,
   CalendarDays,
   MapPin,
-  RotateCcw,
   Search,
   Users,
   Wallet,
@@ -25,6 +24,7 @@ import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { ExportActions } from '../components/ui/ExportActions';
 import { FilterChip } from '../components/ui/FilterChip';
 import { FilterField } from '../components/ui/FilterField';
+import { FilterResetButton } from '../components/ui/FilterResetButton';
 import { Tooltip } from '../components/ui/Tooltip';
 import { fetchOplatyCached } from '../data/source';
 import { aggregateByEntity, filterContracts, type EntitySummaryRow } from '../data/selectors';
@@ -33,7 +33,6 @@ import { useQiurkData } from '../hooks/useQiurkData';
 import { useTableSettings } from '../hooks/useTableSettings';
 import { loadCardUi, saveCardUi } from '../lib/cardUi';
 import { excludeCisObjects } from '../lib/cis';
-import { cn } from '../lib/cn';
 import { advanceShareByEntity, formatCostFilter } from '../lib/entityStats';
 import { formatExportContext } from '../lib/exportShared';
 import { defaultExportName, type ExportMeta, type ExportRequestOptions } from '../lib/excel';
@@ -530,7 +529,7 @@ export function EntitiesPage() {
               label="Подрядчики"
               value={contractors.length}
               icon={Users}
-              tone="bg-success-soft text-success"
+              tone="bg-surface-2 text-muted"
               active={activeTable === 'contractors'}
               onClick={() => toggleTable('contractors')}
             />
@@ -538,7 +537,7 @@ export function EntitiesPage() {
               label="Объекты"
               value={objects.length}
               icon={MapPin}
-              tone="bg-info-soft text-info"
+              tone="bg-surface-2 text-muted"
               active={activeTable === 'objects'}
               onClick={() => toggleTable('objects')}
             />
@@ -651,7 +650,7 @@ export function EntitiesPage() {
                   </div>
                 </CardHeader>
 
-                <div className="border-b border-line bg-gradient-to-b from-surface-2/45 via-surface to-surface px-4 py-3 sm:px-5">
+                <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
                   <div className="flex flex-col gap-2.5">
                     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(220px,1.2fr)_minmax(260px,0.9fr)_minmax(240px,0.8fr)_auto] lg:items-end">
                       <FilterField label="Поиск" icon={Search}>
@@ -674,7 +673,7 @@ export function EntitiesPage() {
                                 <X size={14} />
                               </button>
                             ) : (
-                              <kbd className="pointer-events-none rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                              <kbd className="pointer-events-none rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-meta font-medium text-muted">
                                 /
                               </kbd>
                             )
@@ -723,23 +722,7 @@ export function EntitiesPage() {
                       </FilterField>
 
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        <Button
-                          onClick={resetTableFilters}
-                          disabled={activeFilterCount === 0}
-                          className={cn(
-                            'h-10 rounded-xl border-line-strong bg-surface px-3.5 text-[13px] shadow-sm transition-all',
-                            activeFilterCount > 0 &&
-                              'border-accent/40 bg-accent-soft/50 text-accent hover:-translate-y-px hover:shadow-card',
-                          )}
-                        >
-                          <RotateCcw size={15} />
-                          Сбросить
-                          {activeFilterCount > 0 ? (
-                            <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
-                              {activeFilterCount}
-                            </span>
-                          ) : null}
-                        </Button>
+                        <FilterResetButton count={activeFilterCount} onClick={resetTableFilters} />
                         <TableSettingsControls
                           settings={tableSettings}
                           columns={ENTITY_COLUMNS}
@@ -750,7 +733,7 @@ export function EntitiesPage() {
 
                     {activeFilterCount > 0 ? (
                       <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
-                        <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                        <span className="mr-1 text-meta font-semibold uppercase tracking-label text-muted">
                           Применено
                         </span>
                         {searchValue.trim() ? (
@@ -815,7 +798,7 @@ export function EntitiesPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin size={16} className="text-accent" />
-                <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
+                <h2 className="text-meta font-semibold uppercase tracking-label text-muted">
                   Карточки объектов / городов
                 </h2>
               </div>
@@ -824,7 +807,7 @@ export function EntitiesPage() {
                   aria-label="Сортировка карточек объектов"
                   value={objectCardSort}
                   onChange={(event) => setObjectCardSort(event.target.value as CardSortKey)}
-                  className="h-8 w-auto min-w-[170px] rounded-lg text-[11px]"
+                  className="h-9 w-auto min-w-[170px] rounded-lg px-2.5 text-control"
                 >
                   {CARD_SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -862,10 +845,10 @@ export function EntitiesPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users size={16} className="text-accent" />
-                <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
+                <h2 className="text-meta font-semibold uppercase tracking-label text-muted">
                   Карточки подрядчиков
                 </h2>
-                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-muted">
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-meta font-medium text-muted">
                   топ-{TOP_CARDS}
                 </span>
               </div>
@@ -874,7 +857,7 @@ export function EntitiesPage() {
                   aria-label="Сортировка карточек подрядчиков"
                   value={contractorCardSort}
                   onChange={(event) => setContractorCardSort(event.target.value as CardSortKey)}
-                  className="h-8 w-auto min-w-[170px] rounded-lg text-[11px]"
+                  className="h-9 w-auto min-w-[170px] rounded-lg px-2.5 text-control"
                 >
                   {CARD_SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
