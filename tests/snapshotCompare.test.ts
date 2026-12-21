@@ -100,8 +100,17 @@ describe('snapshot comparison', () => {
     const costMetric = comparison.metrics.find((metric) => metric.key === 'cost');
     expect(costMetric?.delta).toBe(800);
     expect(costMetric ? formatDelta(costMetric).replace(/\u00A0/g, ' ') : '').toContain('+800');
-    expect(comparison.contracts.added.map((item) => item.title)).toContain('Договор 2');
+    const addedContract = comparison.contracts.added.find((item) =>
+      item.detail.includes('Договор 2'),
+    );
+    expect(addedContract).toMatchObject({
+      title: 'Омск · ООО Тест',
+      detail: 'Работа · Договор 2',
+      idA: 2,
+    });
     expect(comparison.ks2.added).toHaveLength(1);
+    expect(comparison.ks2.added[0].title).toBe('Омск · ООО Тест · КС2 № 1 · 10.12.2026');
+    expect(comparison.ks2.added[0].detail).toBe('Договор 1 · Работа');
     expect(comparison.ks2Summary.addedCount).toBe(1);
   });
 
@@ -114,6 +123,14 @@ describe('snapshot comparison', () => {
     expect(comparison.ks2Transitions).toEqual([
       { from: 'Ожидаем КС', to: 'Оплачено', count: 1, sum: 200 },
     ]);
+    expect(comparison.ks2StatusChanges).toHaveLength(1);
+    expect(comparison.ks2StatusChanges[0]).toMatchObject({
+      from: 'Ожидаем КС',
+      to: 'Оплачено',
+      sum: 200,
+      idA: 1,
+      idH: 1,
+    });
     expect(comparison.ks2Summary.statusChangedCount).toBe(1);
     expect(comparison.ks2Summary.changedCount).toBe(1);
     const waiting = comparison.ks2StatusDeltas.find((item) => item.status === 'Ожидаем КС');

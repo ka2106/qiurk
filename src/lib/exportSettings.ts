@@ -6,7 +6,6 @@ export interface ExportSettings {
   includeSummary: boolean;
   includeTotals: boolean;
   includeStats: boolean;
-  watermark: boolean;
   scope: ExportScope;
 }
 
@@ -16,7 +15,6 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
   includeSummary: true,
   includeTotals: true,
   includeStats: true,
-  watermark: true,
   scope: 'filtered',
 };
 
@@ -52,10 +50,6 @@ export function loadExportSettings(): ExportSettings {
         typeof parsed.includeStats === 'boolean'
           ? parsed.includeStats
           : DEFAULT_EXPORT_SETTINGS.includeStats,
-      watermark:
-        typeof parsed.watermark === 'boolean'
-          ? parsed.watermark
-          : DEFAULT_EXPORT_SETTINGS.watermark,
       scope:
         parsed.scope === 'all' || parsed.scope === 'filtered'
           ? parsed.scope

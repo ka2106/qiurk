@@ -301,7 +301,7 @@ function createColumns(
       ),
     }),
     columnHelper.accessor('toClose', {
-      header: 'К закрытию',
+      header: 'Дебиторка',
       sortFn: 'basic',
       sortDescFirst: true,
       cell: (info) => {
@@ -402,22 +402,43 @@ export function ContractsTable({
   const { density, hiddenColumns } = settings;
   const rowHeight = density === 'compact' ? 44 : 54;
 
-  const columns = useMemo(
-    () =>
-      createColumns(
-        onOpen,
-        onOpenObject,
-        onOpenContractor,
-        onToggleObjectFilter,
-        onToggleContractorFilter,
-        selectedObjects,
-        selectedContractors,
-      ).filter((column) => {
-        const def = column as { id?: string; accessorKey?: unknown };
-        const columnId =
-          def.id ?? (typeof def.accessorKey === 'string' ? def.accessorKey : undefined);
+  const columns = useMemo(() => {
+    const order = [
+      'object',
+      'contractor',
+      'work',
+      'contract',
+      'date',
+      'cost',
+      'paid',
+      'closed',
+      'toClose',
+      'idA',
+      'open',
+    ];
+    const getId = (column: unknown) => {
+      const def = column as { id?: string; accessorKey?: unknown };
+      return def.id ?? (typeof def.accessorKey === 'string' ? def.accessorKey : undefined);
+    };
+    return createColumns(
+      onOpen,
+      onOpenObject,
+      onOpenContractor,
+      onToggleObjectFilter,
+      onToggleContractorFilter,
+      selectedObjects,
+      selectedContractors,
+    )
+      .filter((column) => {
+        const columnId = getId(column);
         return !columnId || !hiddenColumns.has(columnId);
-      }),
+      })
+      .sort((a, b) => {
+        const indexA = order.indexOf(getId(a) ?? '');
+        const indexB = order.indexOf(getId(b) ?? '');
+        return (indexA === -1 ? 99 : indexA) - (indexB === -1 ? 99 : indexB);
+      });
+  },
     [
       onOpen,
       onOpenObject,

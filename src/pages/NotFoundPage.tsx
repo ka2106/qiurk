@@ -9,7 +9,6 @@ export function NotFoundPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="404"
         title="Страница не найдена"
         description="Такого раздела нет. Вернитесь к реестру договоров или откройте аналитику."
       />

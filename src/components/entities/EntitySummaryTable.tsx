@@ -186,7 +186,7 @@ export function EntitySummaryTable({
             ) : null}
             {show('remainder') ? (
               <SortableTh
-                label="К закрытию"
+                label="Дебиторка"
                 sortKey="remainder"
                 alignRight
                 sort={sort}

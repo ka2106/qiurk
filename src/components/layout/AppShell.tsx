@@ -1,6 +1,5 @@
 import { Suspense } from 'react';
 import {
-  ArrowLeftRight,
   Banknote,
   Building2,
   ChartNoAxesCombined,
@@ -12,8 +11,9 @@ import {
 import { NavLink, Outlet } from 'react-router';
 import { cn } from '../../lib/cn';
 import { CIS_OBJECTS_LABEL } from '../../lib/cis';
-import { formatDate, formatNumber } from '../../lib/format';
+import { formatDate, formatNumber, formatSnapshotDate } from '../../lib/format';
 import { useQiurkData } from '../../hooks/useQiurkData';
+import { DatePicker } from '../ui/DatePicker';
 import { Skeleton } from '../ui/Feedback';
 import { Tooltip } from '../ui/Tooltip';
 import { LogoMark } from './LogoMark';
@@ -30,7 +30,6 @@ const NAV_ITEMS: ReadonlyArray<{
   { to: '/entities', label: 'Объекты/подрядчики', shortLabel: 'Объекты', icon: Building2 },
   { to: '/unlinked-payments', label: 'Платежи вне реестра', shortLabel: 'Платежи', icon: Banknote },
   { to: '/analytics', label: 'Аналитика', shortLabel: 'Аналитика', icon: ChartNoAxesCombined },
-  { to: '/compare', label: 'Сравнение', shortLabel: 'Сравнение', icon: ArrowLeftRight },
 ];
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
@@ -53,6 +52,7 @@ function DataStamp({ className }: { className?: string }) {
         : 'bg-success';
 
   const dates = snapshots.map((item) => item.date);
+  const latestDate = dates[dates.length - 1] ?? null;
   const displayDate = selectedDate ?? meta?.today ?? '';
 
   return (
@@ -66,26 +66,22 @@ function DataStamp({ className }: { className?: string }) {
       {summaryState === 'loading' ? (
         'Загрузка агрегатов…'
       ) : dates.length > 0 ? (
-        <label className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5">
           <span>Данные от</span>
-          <select
-            aria-label="Дата данных"
+          <DatePicker
             value={displayDate}
-            onChange={(event) => {
-              if (event.target.value) selectDate(event.target.value);
+            onChange={(value) => {
+              if (value) selectDate(value);
             }}
-            className="cursor-pointer bg-transparent text-[11px] font-medium text-ink outline-none"
-          >
-            {!displayDate || !dates.includes(displayDate) ? (
-              <option value={displayDate}>{displayDate ? formatDate(displayDate) : '—'}</option>
-            ) : null}
-            {[...dates].reverse().map((date) => (
-              <option key={date} value={date}>
-                {formatDate(date)}
-              </option>
-            ))}
-          </select>
-        </label>
+            availableDates={dates}
+            todayDate={latestDate ?? undefined}
+            clearable={false}
+            formatValue={(date) => formatSnapshotDate(date, latestDate)}
+            ariaLabel="Дата данных"
+            className="inline-block"
+            triggerClassName="inline-flex h-7 w-auto max-w-[140px] cursor-pointer items-center justify-between gap-1.5 rounded-lg border border-transparent bg-transparent px-1.5 text-[11px] font-medium text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/30"
+          />
+        </span>
       ) : (
         `Данные на ${formatDate(meta?.today)}`
       )}

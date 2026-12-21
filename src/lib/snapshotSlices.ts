@@ -97,6 +97,47 @@ function emptySlice(key: string, label: string): PeriodSlice {
   };
 }
 
+export interface ComparePeriodPoint {
+  key: string;
+  label: string;
+  basePayments: number;
+  comparePayments: number;
+  baseClosed: number;
+  compareClosed: number;
+}
+
+export function buildComparePeriodSlices(
+  base: readonly PeriodSlice[],
+  compare: readonly PeriodSlice[],
+): ComparePeriodPoint[] {
+  const map = new Map<string, ComparePeriodPoint>();
+  const ensure = (key: string, label: string): ComparePeriodPoint => {
+    const existing = map.get(key);
+    if (existing) return existing;
+    const entry: ComparePeriodPoint = {
+      key,
+      label,
+      basePayments: 0,
+      comparePayments: 0,
+      baseClosed: 0,
+      compareClosed: 0,
+    };
+    map.set(key, entry);
+    return entry;
+  };
+  for (const slice of base) {
+    const entry = ensure(slice.key, slice.label);
+    entry.basePayments = slice.paymentsSum;
+    entry.baseClosed = slice.ks2Sum + slice.updSum;
+  }
+  for (const slice of compare) {
+    const entry = ensure(slice.key, slice.label);
+    entry.comparePayments = slice.paymentsSum;
+    entry.compareClosed = slice.ks2Sum + slice.updSum;
+  }
+  return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
 export function buildPeriodSlices(
   dataset: SnapshotDataset,
   granularity: SliceGranularity,

@@ -322,7 +322,6 @@ export function ExportActions({
           orientation: settings.orientation,
           includeSummary: settings.includeSummary,
           includeTotals: settings.includeTotals,
-          watermark: settings.watermark,
           meta: resolveMeta('pdf'),
         },
         (value) => setProgress(value),
@@ -661,22 +660,6 @@ export function ExportActions({
                       </span>
                     </span>
                   </label>
-                  {!isExcel ? (
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-[12px] text-ink-soft sm:col-span-2">
-                      <input
-                        type="checkbox"
-                        checked={settings.watermark}
-                        onChange={(event) => patchSettings({ watermark: event.target.checked })}
-                        className="mt-0.5 size-4 cursor-pointer accent-[var(--c-accent)]"
-                      />
-                      <span>
-                        Водяной знак «Конфиденциально»
-                        <span className="block text-[10.5px] leading-4 text-muted">
-                          Полупрозрачная диагональная надпись на каждой странице
-                        </span>
-                      </span>
-                    </label>
-                  ) : null}
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

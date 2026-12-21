@@ -32,11 +32,6 @@ const AnalyticsPage = lazy(async () => {
   return { default: module.AnalyticsPage };
 });
 
-const ComparePage = lazy(async () => {
-  const module = await import('./pages/ComparePage');
-  return { default: module.ComparePage };
-});
-
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
 const router = createBrowserRouter(
@@ -52,7 +47,7 @@ const router = createBrowserRouter(
         { path: 'entities', element: <EntitiesPage /> },
         { path: 'unlinked-payments', element: <UnlinkedPaymentsPage /> },
         { path: 'analytics', element: <AnalyticsPage /> },
-        { path: 'compare', element: <ComparePage /> },
+        { path: 'compare', element: <Navigate to="/analytics" replace /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },

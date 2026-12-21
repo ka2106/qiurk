@@ -50,7 +50,7 @@ describe('ui components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Экспорт в PDF' }));
     expect(await screen.findByText(/Печатный PDF на pdfmake/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Титульный блок и сводка/)).toBeChecked();
-    expect(screen.getByLabelText(/Водяной знак/)).toBeChecked();
+    expect(screen.queryByLabelText(/Водяной знак/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Сформировать PDF/ })).toBeInTheDocument();
   });
 

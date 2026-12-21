@@ -4,16 +4,16 @@ export const DENSITY_KEY = 'qiurk.table.density';
 export const HIDDEN_COLUMNS_KEY = 'qiurk.table.hiddenColumns.v2';
 
 export const COLUMN_LABELS: Record<string, string> = {
-  idA: 'ID A',
   object: 'Объект',
-  work: 'Работа',
   contractor: 'Подрядчик',
+  work: 'Работа',
   contract: 'Договор',
   date: 'Дата',
   cost: 'Стоимость',
   paid: 'Оплачено',
   closed: 'Закрыто',
-  toClose: 'К закрытию',
+  toClose: 'Дебиторка',
+  idA: 'ID A',
 };
 
 export const TOGGLEABLE_COLUMNS = Object.keys(COLUMN_LABELS);

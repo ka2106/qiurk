@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeftRight, CalendarDays, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, CalendarDays, X } from 'lucide-react';
 import { buildIndices } from '../../data/indices';
 import { fetchSnapshotDataset, type SnapshotDataset } from '../../data/source';
 import { QiurkDataContext, type QiurkDataValue } from '../../hooks/qiurkDataContext';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import type { CardMetric } from '../../lib/cardSnapshotMetrics';
 import { cn } from '../../lib/cn';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatMoney, formatNumber, formatSnapshotDate } from '../../lib/format';
+import type { SnapshotDiffs } from '../../lib/snapshotCompare';
+import { DatePicker } from '../ui/DatePicker';
+import { CardSnapshotChanges } from './CardSnapshotChanges';
 import {
   CardSnapshotContext,
   useCardSnapshot,
@@ -217,6 +220,7 @@ export function CardSnapshotToolbar() {
   const snapshot = useCardSnapshot();
   if (snapshot.dates.length === 0) return null;
 
+  const latestDate = snapshot.dates[snapshot.dates.length - 1] ?? null;
   const otherDates = snapshot.dates.filter((date) => date !== snapshot.date);
   const suggestedCompare =
     snapshot.dates.filter((date) => snapshot.date && date < snapshot.date).at(-1) ??
@@ -229,20 +233,19 @@ export function CardSnapshotToolbar() {
         <CalendarDays size={14} />
         Значения карточки на
       </span>
-      <select
-        aria-label="Дата значений в карточке"
+      <DatePicker
         value={snapshot.date ?? ''}
-        onChange={(event) => {
-          if (event.target.value) snapshot.setDate(event.target.value);
+        onChange={(date) => {
+          if (date) snapshot.setDate(date);
         }}
-        className="h-8 cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
-      >
-        {snapshot.dates.map((date) => (
-          <option key={date} value={date}>
-            {formatDate(date)}
-          </option>
-        ))}
-      </select>
+        availableDates={snapshot.dates}
+        todayDate={latestDate ?? undefined}
+        clearable={false}
+        formatValue={(date) => formatSnapshotDate(date, latestDate)}
+        ariaLabel="Дата значений в карточке"
+        className="w-[132px]"
+        triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+      />
 
       {snapshot.dates.length > 1 ? (
         snapshot.compareDate === null ? (
@@ -254,23 +257,73 @@ export function CardSnapshotToolbar() {
             <ArrowLeftRight size={13} />
             Сравнить с датой
           </button>
-        ) : (
+        ) : snapshot.date ? (
           <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-            <ArrowLeftRight size={13} />
-            <select
-              aria-label="Дата для сравнения"
-              value={snapshot.compareDate}
-              onChange={(event) => {
-                if (event.target.value) snapshot.setCompareDate(event.target.value);
-              }}
-              className="h-8 cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
-            >
-              {snapshot.dates.map((date) => (
-                <option key={date} value={date}>
-                  {formatDate(date)}
-                </option>
-              ))}
-            </select>
+            {snapshot.date <= snapshot.compareDate ? (
+              <>
+                <span>Значения карточки на</span>
+                <DatePicker
+                  value={snapshot.date}
+                  onChange={(date) => {
+                    if (date) snapshot.setDate(date);
+                  }}
+                  availableDates={snapshot.dates}
+                  todayDate={latestDate ?? undefined}
+                  clearable={false}
+                  formatValue={(date) => formatSnapshotDate(date, latestDate)}
+                  ariaLabel="Дата значений в карточке"
+                  className="w-[132px]"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                />
+                <ArrowRight size={13} />
+                <span>Сравнить с</span>
+                <DatePicker
+                  value={snapshot.compareDate}
+                  onChange={(date) => {
+                    if (date) snapshot.setCompareDate(date);
+                  }}
+                  availableDates={snapshot.dates}
+                  todayDate={latestDate ?? undefined}
+                  clearable={false}
+                  formatValue={(date) => formatSnapshotDate(date, latestDate)}
+                  ariaLabel="Дата для сравнения"
+                  className="w-[132px]"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                />
+              </>
+            ) : (
+              <>
+                <span>Сравнить с</span>
+                <DatePicker
+                  value={snapshot.compareDate}
+                  onChange={(date) => {
+                    if (date) snapshot.setCompareDate(date);
+                  }}
+                  availableDates={snapshot.dates}
+                  todayDate={latestDate ?? undefined}
+                  clearable={false}
+                  formatValue={(date) => formatSnapshotDate(date, latestDate)}
+                  ariaLabel="Дата для сравнения"
+                  className="w-[132px]"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                />
+                <ArrowRight size={13} />
+                <span>Значения карточки на</span>
+                <DatePicker
+                  value={snapshot.date}
+                  onChange={(date) => {
+                    if (date) snapshot.setDate(date);
+                  }}
+                  availableDates={snapshot.dates}
+                  todayDate={latestDate ?? undefined}
+                  clearable={false}
+                  formatValue={(date) => formatSnapshotDate(date, latestDate)}
+                  ariaLabel="Дата значений в карточке"
+                  className="w-[132px]"
+                  triggerClassName="h-8 w-[132px] cursor-pointer rounded-lg border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none"
+                />
+              </>
+            )}
             <button
               type="button"
               aria-label="Скрыть сравнение"
@@ -280,7 +333,7 @@ export function CardSnapshotToolbar() {
               <X size={13} />
             </button>
           </span>
-        )
+        ) : null
       ) : null}
 
       {snapshot.loading ? (
@@ -320,57 +373,87 @@ export function CardSnapshotComparison({
   compareMetrics,
   baseDate,
   compareDate,
+  changes,
+  onOpenContract,
 }: {
   baseMetrics: readonly CardMetric[];
   compareMetrics: readonly CardMetric[];
   baseDate: string;
   compareDate: string;
+  changes?: SnapshotDiffs | null;
+  onOpenContract?: (idA: number, idH: number) => void;
 }) {
+  const snapshot = useCardSnapshot();
+  const latestDate = snapshot.dates[snapshot.dates.length - 1] ?? null;
+  const [olderDate, newerDate] =
+    baseDate <= compareDate ? [baseDate, compareDate] : [compareDate, baseDate];
   const compareByKey = new Map(compareMetrics.map((metric) => [metric.key, metric.value]));
   const hasChanges = baseMetrics.some(
     (metric) => (compareByKey.get(metric.key) ?? 0) !== metric.value,
+  );
+  const hasDetailedChanges = Boolean(
+    changes &&
+      [changes.contracts, changes.ks2, changes.upd, changes.oplaty].some(
+        (diff) => diff.added.length + diff.removed.length + diff.changed.length > 0,
+      ),
   );
 
   return (
     <div className="mb-4 rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
-          Сравнение дат
+          Сравнение с датой
         </p>
         <p className="text-[11px] text-muted">
-          {formatDate(baseDate)} → {formatDate(compareDate)}
+          {formatSnapshotDate(olderDate, latestDate)} → {formatSnapshotDate(newerDate, latestDate)}
         </p>
       </div>
-      {!hasChanges ? (
-        <p className="mt-2 text-[12px] text-muted">Показатели карточки не изменились.</p>
+      {!hasChanges && !hasDetailedChanges ? (
+        <p className="mt-2 text-[12px] text-muted">
+          Показатели и записи карточки не изменились.
+        </p>
       ) : (
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-          {baseMetrics.map((metric) => {
-            const compareValue = compareByKey.get(metric.key) ?? 0;
-            const delta = compareValue - metric.value;
-            if (delta === 0) return null;
-            return (
-              <div
-                key={metric.key}
-                className="rounded-lg border border-line bg-surface-2/30 px-2.5 py-2"
-              >
-                <p className="truncate text-[9.5px] font-semibold uppercase tracking-[0.07em] text-muted">
-                  {metric.label}
-                </p>
-                <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-ink">
-                  {formatMetricValue(metric, compareValue)}
-                </p>
-                <p className={cn('mt-0.5 text-[10.5px] tabular-nums', metricDeltaTone(delta))}>
-                  {signedMetricDelta(metric, delta)}
-                  <span className="text-muted">
-                    {' '}
-                    · было {formatMetricValue(metric, metric.value)}
-                  </span>
-                </p>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          {hasChanges ? (
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              {baseMetrics.map((metric) => {
+                const compareValue = compareByKey.get(metric.key) ?? 0;
+                const delta = compareValue - metric.value;
+                if (delta === 0) return null;
+                return (
+                  <div
+                    key={metric.key}
+                    className="rounded-lg border border-line bg-surface-2/30 px-2.5 py-2"
+                  >
+                    <p className="truncate text-[9.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+                      {metric.label}
+                    </p>
+                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-ink">
+                      {formatMetricValue(metric, compareValue)}
+                    </p>
+                    <p
+                      className={cn(
+                        'mt-0.5 text-[10.5px] tabular-nums',
+                        metricDeltaTone(delta),
+                      )}
+                    >
+                      {signedMetricDelta(metric, delta)}
+                      <span className="text-muted">
+                        {' '}
+                        · было {formatMetricValue(metric, metric.value)}
+                      </span>
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-2 text-[12px] text-muted">Показатели карточки не изменились.</p>
+          )}
+          {hasDetailedChanges && changes ? (
+            <CardSnapshotChanges changes={changes} onOpenContract={onOpenContract} />
+          ) : null}
+        </>
       )}
     </div>
   );

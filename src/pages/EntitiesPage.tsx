@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
+  ArrowLeft,
   Building2,
   CalendarDays,
   MapPin,
@@ -24,6 +25,7 @@ import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback';
 import { ExportActions } from '../components/ui/ExportActions';
 import { FilterChip } from '../components/ui/FilterChip';
 import { FilterField } from '../components/ui/FilterField';
+import { Tooltip } from '../components/ui/Tooltip';
 import { fetchOplatyCached } from '../data/source';
 import { aggregateByEntity, filterContracts, type EntitySummaryRow } from '../data/selectors';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -36,7 +38,7 @@ import { advanceShareByEntity, formatCostFilter } from '../lib/entityStats';
 import { formatExportContext } from '../lib/exportShared';
 import { defaultExportName, type ExportMeta, type ExportRequestOptions } from '../lib/excel';
 import { formatDate, formatNumber } from '../lib/format';
-import { buildReturnCardTarget } from '../lib/returnCard';
+import { buildReturnCardTarget, type ReturnCardTarget } from '../lib/returnCard';
 import type { OplataRow } from '../types/qiurk';
 
 const TOP_CARDS = 12;
@@ -49,7 +51,7 @@ const ENTITY_COLUMN_LABELS: Record<string, string> = {
   advanceShare: '% авансов',
   closedSum: 'Закрыто',
   closureShare: '% закрытия',
-  remainder: 'К закрытию',
+  remainder: 'Дебиторка',
 };
 const ENTITY_COLUMNS = Object.keys(ENTITY_COLUMN_LABELS);
 const ENTITY_DENSITY_KEY = 'qiurk.entities.table.density';
@@ -68,7 +70,7 @@ const CARD_SORT_OPTIONS: ReadonlyArray<{ value: CardSortKey; label: string }> = 
   { value: 'paid', label: 'Оплачено' },
   { value: 'paidShare', label: '% оплат' },
   { value: 'closedSum', label: 'Закрыто' },
-  { value: 'remainder', label: 'К закрытию' },
+  { value: 'remainder', label: 'Дебиторка' },
   { value: 'advanceShare', label: '% авансов' },
 ];
 
@@ -98,6 +100,9 @@ export function EntitiesPage() {
   };
   const currentCardOpen = Boolean(selectedObject || selectedContractor);
   const cardDepth = (location.state as { cardDepth?: number } | null)?.cardDepth ?? 0;
+  const stateReturnCard = (
+    location.state as { returnToCard?: ReturnCardTarget } | null
+  )?.returnToCard;
   const nextCardDepth = currentCardOpen ? Math.max(cardDepth, 1) + 1 : 1;
   const canGoBack = currentCardOpen && cardDepth > 1;
   const goBack = () => navigate(-1);
@@ -390,7 +395,7 @@ export function EntitiesPage() {
   if (contractsState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
+        <PageHeader title="Объекты/подрядчики" />
         <ErrorNotice
           title="Данные недоступны"
           description={error ?? undefined}
@@ -407,7 +412,7 @@ export function EntitiesPage() {
   if (summaryState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
+        <PageHeader title="Объекты/подрядчики" />
         <ErrorNotice
           title="Не удалось загрузить агрегаты"
           description={summaryError ?? undefined}
@@ -486,7 +491,24 @@ export function EntitiesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Справочник" title="Объекты/подрядчики" />
+      <PageHeader
+        title="Объекты/подрядчики"
+        actions={
+          stateReturnCard ? (
+            <Tooltip content={stateReturnCard.title}>
+              <Button
+                size="sm"
+                onClick={() => navigate(stateReturnCard.to)}
+                aria-label={stateReturnCard.title}
+                className="border-accent/35 bg-accent-soft/60 text-accent hover:border-accent/55 hover:bg-accent-soft"
+              >
+                <ArrowLeft size={14} />
+                {stateReturnCard.label}
+              </Button>
+            </Tooltip>
+          ) : null
+        }
+      />
 
       {loading ? (
         <div className="flex flex-col gap-4">
@@ -601,7 +623,7 @@ export function EntitiesPage() {
                                 defaultSelected: !hiddenColumns.has('closureShare'),
                               },
                               {
-                                header: 'К закрытию',
+                                header: 'Дебиторка',
                                 format: 'money',
                                 defaultSelected: !hiddenColumns.has('remainder'),
                               },

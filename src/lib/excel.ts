@@ -204,7 +204,7 @@ function applyPrintSetup(
     differentFirst: false,
     differentOddEven: false,
     oddHeader: `&L&"Arial Narrow,Bold"&9${escapeHeaderFooter(title)}&R&"Arial Narrow,Regular"&9${escapeHeaderFooter(sheetName)}`,
-    oddFooter: `&L&"Arial Narrow,Regular"&8QIURK · Конфиденциально · для внутреннего использования&R&"Arial Narrow,Regular"&8Стр. &P из &N`,
+        oddFooter: `&L&"Arial Narrow,Regular"&8QIURK&R&"Arial Narrow,Regular"&8Стр. &P из &N`,
   };
 }
 

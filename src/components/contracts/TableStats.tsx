@@ -72,7 +72,7 @@ function StatusTile({
                 <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>Договоров</span>
               </span>
               <span className={tileValueClass}>{value}</span>
-              <span className={tileHintClass}>{STATUS_FILTER_LABELS[status]}</span>
+              <span className={tileHintClass}>нажмите для фильтра</span>
             </span>
             <ChevronDown
               size={15}
@@ -120,7 +120,14 @@ function StatusTile({
                     {active ? <Check size={11} strokeWidth={3.5} /> : null}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  <span className="rounded-full bg-surface-2 px-1.5 text-[10px] font-semibold tabular-nums text-muted">
+                  <span
+                    className={cn(
+                      'inline-flex h-6 min-w-[2.75rem] shrink-0 items-center justify-end rounded-lg px-2 text-[11px] font-semibold tabular-nums transition-colors',
+                      active
+                        ? 'bg-surface/80 text-accent ring-1 ring-inset ring-accent/25'
+                        : 'bg-surface-2/80 text-muted',
+                    )}
+                  >
                     {formatNumber(option.value === 'all' ? counts.total : counts[option.value])}
                   </span>
                 </button>

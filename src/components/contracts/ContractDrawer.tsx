@@ -21,6 +21,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { sortByState, useSortState } from '../../lib/sort';
 import { buildClosingTiles, buildPaymentSummaryStats, type SectionStat } from '../../lib/sectionStats';
 import { buildContractCardMetrics } from '../../lib/cardSnapshotMetrics';
+import { buildContractSnapshotChanges } from '../../lib/cardSnapshotChanges';
 import {
   CardSnapshotComparison,
   CardSnapshotProvider,
@@ -281,11 +282,16 @@ function ContractDrawerContent({
     ) {
       return null;
     }
+    const active = cardSnapshot.activeDataset;
+    const other = cardSnapshot.compareDataset;
+    const [baseDataset, compareDataset] =
+      active.date <= other.date ? [active, other] : [other, active];
     return {
-      base: buildContractCardMetrics(cardSnapshot.activeDataset, idA, idH),
-      compare: buildContractCardMetrics(cardSnapshot.compareDataset, idA, idH),
-      baseDate: cardSnapshot.activeDataset.date,
-      compareDate: cardSnapshot.compareDataset.date,
+      base: buildContractCardMetrics(baseDataset, idA, idH),
+      compare: buildContractCardMetrics(compareDataset, idA, idH),
+      baseDate: baseDataset.date,
+      compareDate: compareDataset.date,
+      changes: buildContractSnapshotChanges(baseDataset, compareDataset, idA),
     };
   }, [
     idA,
@@ -332,7 +338,7 @@ function ContractDrawerContent({
           { label: 'Стоимость', value: formatMoney(current.cost) },
           { label: 'Оплачено', value: formatMoney(current.paid) },
           { label: 'Закрыто', value: loading ? '…' : formatMoney(closedSum) },
-          { label: 'К закрытию', value: loading ? '…' : formatMoney(toClose) },
+          { label: 'Дебиторка', value: loading ? '…' : formatMoney(toClose) },
           { label: 'Оплачено от суммы', value: formatPercent(paidShare) },
           {
             label: 'Закрыто от оплат',
@@ -348,7 +354,7 @@ function ContractDrawerContent({
           ['Стоимость', formatMoney(current.cost)],
           ['Оплачено', formatMoney(current.paid)],
           ['Закрыто', loading ? '…' : formatMoney(closedSum)],
-          ['К закрытию', loading ? '…' : formatMoney(toClose)],
+          ['Дебиторка', loading ? '…' : formatMoney(toClose)],
           ['Оплачено от суммы', `${formatPercent(paidShare)}`],
           ['Закрыто от оплат', loading ? '…' : `${formatPercent(closureShare)}`],
           ['Статус', statusLabel(current.statusA)],
@@ -478,6 +484,7 @@ function ContractDrawerContent({
               compareMetrics={snapshotComparison.compare}
               baseDate={snapshotComparison.baseDate}
               compareDate={snapshotComparison.compareDate}
+              changes={snapshotComparison.changes}
             />
           ) : null}
           {relatedState === 'error' ? (
@@ -509,7 +516,7 @@ function ContractDrawerContent({
               tone="text-success"
             />
             <MoneyTile
-              label="К закрытию"
+              label="Дебиторка"
               value={loading ? '…' : formatMoney(toClose)}
               tone={!loading && toClose < 0 ? 'text-danger' : undefined}
             />
@@ -603,10 +610,10 @@ function ContractDrawerContent({
             persistKey={`${uiKey}:payments`}
           >
             <div className="overflow-x-auto">
-            <table className={cn(tableClass, 'min-w-[520px]')}>
+            <table className={cn(tableClass, 'min-w-[560px]')}>
               <colgroup>
                 <col style={{ width: 96 }} />
-                <col style={{ width: 132 }} />
+                <col style={{ width: 156 }} />
                 <col />
               </colgroup>
               <thead>

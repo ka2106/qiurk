@@ -32,12 +32,12 @@ export interface ClosingDocRow {
 
 export const CLOSING_COLUMN_ORDER: ClosingSortKey[] = [
   'kind',
-  'number',
-  'date',
-  'contract',
-  'work',
   'object',
   'contractor',
+  'work',
+  'contract',
+  'number',
+  'date',
   'amount',
   'status',
 ];
@@ -54,12 +54,12 @@ export const CLOSING_COLUMN_LABELS: Record<ClosingSortKey, string> = {
 };
 export const CLOSING_COLUMN_WIDTHS: Record<ClosingSortKey, number> = {
   kind: 72,
-  number: 110,
-  date: 92,
-  contract: 230,
-  work: 180,
   object: 150,
   contractor: 190,
+  work: 180,
+  contract: 230,
+  number: 110,
+  date: 92,
   amount: 140,
   status: 140,
 };

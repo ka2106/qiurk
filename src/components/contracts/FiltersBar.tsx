@@ -3,7 +3,7 @@ import { CalendarDays, RotateCcw, Search, Wallet, X } from 'lucide-react';
 import type { ContractFilters } from '../../data/selectors';
 import type { TableSettings } from '../../hooks/useTableSettings';
 import { cn } from '../../lib/cn';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatNumber } from '../../lib/format';
 import { STATUS_FILTER_LABELS } from '../../lib/status';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Controls';
@@ -224,8 +224,8 @@ export function FiltersBar({
               <RotateCcw size={15} />
               Сбросить
               {activeChips.length > 0 ? (
-                <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">
-                  {activeChips.length}
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-none tabular-nums text-on-accent">
+                  {formatNumber(activeChips.length)}
                 </span>
               ) : null}
             </Button>

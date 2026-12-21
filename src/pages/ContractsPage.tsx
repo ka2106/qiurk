@@ -46,7 +46,6 @@ function ContractsSkeleton() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Реестр"
         title="Договоры"
         description="Загружаем реестр договоров и связанные документы."
       />
@@ -340,7 +339,7 @@ export function ContractsPage() {
   if (contractsState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Реестр" title="Договоры" />
+        <PageHeader title="Договоры" />
         <ErrorNotice
           title="Реестр недоступен"
           description={error ?? undefined}
@@ -414,7 +413,6 @@ export function ContractsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Реестр"
         title="Договоры"
         actions={
           <>
@@ -458,7 +456,7 @@ export function ContractsPage() {
                       { header: 'Стоимость', format: 'money', defaultSelected: visible('cost') },
                       { header: 'Оплачено', format: 'money', defaultSelected: visible('paid') },
                       { header: 'Закрыто', format: 'money', defaultSelected: visible('closed') },
-                      { header: 'К закрытию', format: 'money', defaultSelected: visible('toClose') },
+                      { header: 'Дебиторка', format: 'money', defaultSelected: visible('toClose') },
                       ...(withStatus
                         ? [
                             {

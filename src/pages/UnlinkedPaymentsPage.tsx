@@ -125,13 +125,13 @@ function UnlinkedPaymentsTable({
       tabIndex={0}
       className="table-scroll h-[min(64vh,720px)] min-h-[380px] overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30"
     >
-      <table className="w-full min-w-[940px] table-fixed border-separate border-spacing-0 text-[12px]">
+      <table className="w-full min-w-[920px] table-fixed border-separate border-spacing-0 text-[12px]">
         <colgroup>
-          <col style={{ width: 96 }} />
-          <col style={{ width: 150 }} />
-          <col style={{ width: 270 }} />
-          <col style={{ width: 260 }} />
-          <col style={{ width: 164 }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '15%' }} />
+          <col style={{ width: '28%' }} />
+          <col style={{ width: '23%' }} />
+          <col style={{ width: '23%' }} />
         </colgroup>
         <thead>
           <tr>
@@ -223,7 +223,7 @@ function UnlinkedPaymentsTable({
 
           {paddingBottom > 0 ? (
             <tr aria-hidden>
-              <td colSpan={6} className="h-0 p-0" style={{ height: paddingBottom }} />
+              <td colSpan={5} className="h-0 p-0" style={{ height: paddingBottom }} />
             </tr>
           ) : null}
         </tbody>
@@ -445,11 +445,7 @@ export function UnlinkedPaymentsPage() {
   if (contractsState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader
-          eyebrow="Реестр"
-          title="Платежи вне реестра договоров"
-          description="Платежи из реестра оплат по договорам, которые отсутствуют в реестре. Раздел содержит не относящиеся к стройке платежи 2025 года и допущенные ошибки по реквизитам договоров стройки."
-        />
+        <PageHeader title="Платежи вне реестра договоров" />
         <ErrorNotice
           title="Данные договоров недоступны"
           description={contractsError ?? undefined}
@@ -466,11 +462,7 @@ export function UnlinkedPaymentsPage() {
   if (effectiveState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader
-          eyebrow="Реестр"
-          title="Платежи вне реестра договоров"
-          description="Платежи из реестра оплат по договорам, которые отсутствуют в реестре. Раздел содержит не относящиеся к стройке платежи 2025 года и допущенные ошибки по реквизитам договоров стройки."
-        />
+        <PageHeader title="Платежи вне реестра договоров" />
         <ErrorNotice
           title="Данные оплат недоступны"
           description={effectiveError ?? undefined}
@@ -530,9 +522,7 @@ export function UnlinkedPaymentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Реестр"
         title="Платежи вне реестра договоров"
-        description="Платежи из реестра оплат по договорам, которые отсутствуют в реестре. Раздел содержит не относящиеся к стройке платежи 2025 года и допущенные ошибки по реквизитам договоров стройки."
         actions={
           <>
             <Badge tone="accent" className="h-7 px-3 text-[12px]">

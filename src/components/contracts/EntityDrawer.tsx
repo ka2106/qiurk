@@ -14,6 +14,7 @@ import { computeKpiFromSummary, EMPTY_KPI, isPricedContract } from '../../data/s
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { loadCardUi, saveCardUi } from '../../lib/cardUi';
 import { buildEntityCardMetrics } from '../../lib/cardSnapshotMetrics';
+import { buildEntitySnapshotChanges } from '../../lib/cardSnapshotChanges';
 import {
   CardSnapshotComparison,
   CardSnapshotProvider,
@@ -177,7 +178,7 @@ function ContractLinesTable({
           <SortableTh label="Сумма" sortKey="cost" sort={sort} onSort={onSort} className={headerClass} alignRight />
           <SortableTh label="Оплачено" sortKey="paid" sort={sort} onSort={onSort} className={headerClass} alignRight />
           <SortableTh label="Закрыто" sortKey="closed" sort={sort} onSort={onSort} className={headerClass} alignRight />
-          <SortableTh label="К закрытию" sortKey="toClose" sort={sort} onSort={onSort} className={headerClass} alignRight />
+          <SortableTh label="Дебиторка" sortKey="toClose" sort={sort} onSort={onSort} className={headerClass} alignRight />
           <th className={headerClass} />
         </tr>
       </thead>
@@ -536,11 +537,16 @@ function EntityDrawerContent({
     if (!name || !cardSnapshot.compareDate || !cardSnapshot.activeDataset || !cardSnapshot.compareDataset) {
       return null;
     }
+    const active = cardSnapshot.activeDataset;
+    const other = cardSnapshot.compareDataset;
+    const [baseDataset, compareDataset] =
+      active.date <= other.date ? [active, other] : [other, active];
     return {
-      base: buildEntityCardMetrics(cardSnapshot.activeDataset, kind, name, excludeCis),
-      compare: buildEntityCardMetrics(cardSnapshot.compareDataset, kind, name, excludeCis),
-      baseDate: cardSnapshot.activeDataset.date,
-      compareDate: cardSnapshot.compareDataset.date,
+      base: buildEntityCardMetrics(baseDataset, kind, name, excludeCis),
+      compare: buildEntityCardMetrics(compareDataset, kind, name, excludeCis),
+      baseDate: baseDataset.date,
+      compareDate: compareDataset.date,
+      changes: buildEntitySnapshotChanges(baseDataset, compareDataset, kind, name, excludeCis),
     };
   }, [
     name,
@@ -760,7 +766,7 @@ function EntityDrawerContent({
     },
     { label: 'КС2', value: formatMoney(ks2DocsSum), hint: `${formatNumber(ks2Docs.length)} шт.` },
     { label: 'УПД', value: formatMoney(updDocsSum), hint: `${formatNumber(updDocs.length)} шт.` },
-    { label: 'К закрытию', value: formatMoney(kpi.remainder) },
+    { label: 'Дебиторка', value: formatMoney(kpi.remainder) },
   ];
 
   const exportMeta = (): ExportMeta => ({
@@ -802,7 +808,7 @@ function EntityDrawerContent({
       },
       {
         group: 'Закрытия',
-        label: 'К закрытию',
+        label: 'Дебиторка',
         value: formatMoney(kpi.remainder),
       },
       {
@@ -853,7 +859,7 @@ function EntityDrawerContent({
           { label: 'Сумма договоров', value: formatMoney(contractCost) },
           { label: 'Оплачено', value: formatMoney(contractPaid) },
           { label: 'Закрыто', value: formatMoney(contractClosed) },
-          { label: 'К закрытию', value: formatMoney(contractToClose) },
+          { label: 'Дебиторка', value: formatMoney(contractToClose) },
         ],
         columns: [
           { header: 'Вид работ' },
@@ -863,7 +869,7 @@ function EntityDrawerContent({
           { header: 'Сумма', format: 'money' },
           { header: 'Оплачено', format: 'money' },
           { header: 'Закрыто', format: 'money' },
-          { header: 'К закрытию', format: 'money' },
+          { header: 'Дебиторка', format: 'money' },
         ],
         rows: sortedContractLines.map((line) => [
           line.work,
@@ -963,6 +969,8 @@ function EntityDrawerContent({
             compareMetrics={snapshotComparison.compare}
             baseDate={snapshotComparison.baseDate}
             compareDate={snapshotComparison.compareDate}
+            changes={snapshotComparison.changes}
+            onOpenContract={onOpenContract}
           />
         ) : null}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -992,7 +1000,7 @@ function EntityDrawerContent({
             icon={PieChart}
           />
           <MoneyTile
-            label="К закрытию"
+            label="Дебиторка"
             value={formatMoney(kpi.remainder)}
             valueTitle={formatMoney(kpi.remainder)}
             tone={kpi.remainder < 0 ? 'text-danger' : undefined}
@@ -1084,7 +1092,7 @@ function EntityDrawerContent({
                     <SortableTh label="Сумма" sortKey="cost" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
                     <SortableTh label="Оплачено" sortKey="paid" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
                     <SortableTh label="Закрыто" sortKey="closed" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
-                    <SortableTh label="К закрытию" sortKey="toClose" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
+                    <SortableTh label="Дебиторка" sortKey="toClose" sort={breakdownSort.sort} onSort={breakdownSort.toggle} className={thClass} alignRight />
                   </tr>
                 </thead>
                 <tbody>
@@ -1437,8 +1445,8 @@ function EntityDrawerContent({
                                                         <div className="max-h-[300px] overflow-auto rounded-xl border border-line bg-surface">
                                                           <table className="w-full min-w-[520px] table-fixed border-separate border-spacing-0 text-[12px]">
                                                             <colgroup>
-                                                              <col style={{ width: 110 }} />
-                                                              <col style={{ width: 150 }} />
+                                                              <col style={{ width: 96 }} />
+                                                              <col style={{ width: 156 }} />
                                                               <col />
                                                             </colgroup>
                                                             <thead>
@@ -1514,12 +1522,12 @@ function EntityDrawerContent({
                 </div>
               ) : (
                 <div className="max-h-[420px] overflow-auto">
-                  <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-[12px]">
+                  <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 text-[12px]">
                     <colgroup>
-                      <col style={{ width: '43%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '17%' }} />
-                      <col style={{ width: '28%' }} />
+                      <col />
+                      <col style={{ width: 96 }} />
+                      <col style={{ width: 156 }} />
+                      <col style={{ width: 240 }} />
                     </colgroup>
                     <thead>
                       <tr>
@@ -1758,7 +1766,7 @@ function EntityDrawerContent({
                                               alignRight
                                             />
                                             <SortableTh
-                                              label="Собственное значение"
+                                              label="Сумма"
                                               sortKey="sum"
                                               sort={closingContractsSort.sort}
                                               onSort={closingContractsSort.toggle}
@@ -2013,9 +2021,6 @@ function EntityDrawerContent({
                             ) : (
                               '—'
                             )}
-                          </td>
-                          <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
-                            {formatDate(doc.date)}
                           </td>
                           <td className={cn(tdClass, 'whitespace-nowrap tabular-nums')}>
                             {formatDate(doc.date)}

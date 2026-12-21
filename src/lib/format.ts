@@ -52,6 +52,15 @@ export function formatDate(value: string | null | undefined): string {
   return date.toLocaleDateString('ru-RU');
 }
 
+export function formatSnapshotDate(
+  value: string | null | undefined,
+  latestDate?: string | null,
+): string {
+  if (!value) return '—';
+  if (latestDate && value === latestDate) return 'сегодня';
+  return formatDate(value);
+}
+
 export function formatMonth(monthKey: string): string {
   const [year, month] = monthKey.split('-');
   const index = Number(month) - 1;

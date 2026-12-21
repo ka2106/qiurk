@@ -77,7 +77,7 @@ export function EntityCard({
 
       <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-[12px]">
         <span className="text-muted">
-          К закрытию{' '}
+          Дебиторка{' '}
           <Tooltip content={formatMoney(row.remainder)}>
             <span
               className={cn(

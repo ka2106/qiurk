@@ -292,6 +292,29 @@
     background: var(--c-accent-hover);
   }
 
+  .qiurk-datepicker .rdp-has-value .rdp-day_button {
+    position: relative;
+    padding-bottom: 2px;
+  }
+
+  .qiurk-datepicker .rdp-has-value .rdp-day_button::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    width: 3.5px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: var(--c-accent);
+    opacity: 0.85;
+    transform: translateX(-50%);
+  }
+
+  .qiurk-datepicker .rdp-selected.rdp-has-value .rdp-day_button::after {
+    background: var(--c-on-accent);
+    opacity: 0.9;
+  }
+
   .qiurk-datepicker .rdp-button_next,
   .qiurk-datepicker .rdp-button_previous {
     border-radius: 9px;

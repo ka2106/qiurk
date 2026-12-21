@@ -134,53 +134,6 @@ export function ClosingsTable({
                     <Badge tone={doc.kind === 'КС2' ? 'accent' : 'info'}>{doc.kind}</Badge>
                   </td>
                 ) : null}
-                {show('number') ? (
-                  <td className={cn(cellClass, 'whitespace-nowrap')}>
-                    {doc.number ? (
-                      doc.link ? (
-                        <Tooltip content="Открыть документ в новой вкладке">
-                          <a
-                            href={doc.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
-                          >
-                            {doc.number}
-                          </a>
-                        </Tooltip>
-                      ) : (
-                        <span className="font-medium text-ink">{doc.number}</span>
-                      )
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                ) : null}
-                {show('date') ? (
-                  <td className={cn(cellClass, 'whitespace-nowrap tabular-nums')}>
-                    {formatDate(doc.date)}
-                  </td>
-                ) : null}
-                {show('contract') ? (
-                  <td className={cellClass}>
-                    <Tooltip content={`Открыть карточку договора: ${doc.contract}`}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenContract(doc.idA)}
-                        className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
-                      >
-                        {doc.contract}
-                      </button>
-                    </Tooltip>
-                  </td>
-                ) : null}
-                {show('work') ? (
-                  <td className={cellClass}>
-                    <div className="w-full truncate" title={doc.work || undefined}>
-                      {doc.work || '—'}
-                    </div>
-                  </td>
-                ) : null}
                 {show('object') ? (
                   <td className={cellClass}>
                     <div className="flex min-w-0 items-center gap-1">
@@ -255,6 +208,53 @@ export function ClosingsTable({
                         </button>
                       </Tooltip>
                     </div>
+                  </td>
+                ) : null}
+                {show('work') ? (
+                  <td className={cellClass}>
+                    <div className="w-full truncate" title={doc.work || undefined}>
+                      {doc.work || '—'}
+                    </div>
+                  </td>
+                ) : null}
+                {show('contract') ? (
+                  <td className={cellClass}>
+                    <Tooltip content={`Открыть карточку договора: ${doc.contract}`}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenContract(doc.idA)}
+                        className="block w-full truncate text-left font-medium text-ink transition-colors hover:text-accent hover:underline"
+                      >
+                        {doc.contract}
+                      </button>
+                    </Tooltip>
+                  </td>
+                ) : null}
+                {show('number') ? (
+                  <td className={cn(cellClass, 'whitespace-nowrap')}>
+                    {doc.number ? (
+                      doc.link ? (
+                        <Tooltip content="Открыть документ в новой вкладке">
+                          <a
+                            href={doc.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors hover:decoration-accent"
+                          >
+                            {doc.number}
+                          </a>
+                        </Tooltip>
+                      ) : (
+                        <span className="font-medium text-ink">{doc.number}</span>
+                      )
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                ) : null}
+                {show('date') ? (
+                  <td className={cn(cellClass, 'whitespace-nowrap tabular-nums')}>
+                    {formatDate(doc.date)}
                   </td>
                 ) : null}
                 {show('amount') ? (

@@ -16,7 +16,6 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
         <StatCard
           label="Договоров"
           value={formatNumber(kpi.contractedUnique)}
-          hint="законтрактовано"
           icon={FileText}
           tone="neutral"
           loading={loading}
@@ -25,7 +24,6 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           label="Сумма договоров"
           value={formatMoneyCompact(kpi.contractedCost)}
           valueTitle={formatMoney(kpi.contractedCost)}
-          hint="сумма законтрактованных"
           icon={Wallet}
           tone="accent"
           loading={loading}
@@ -43,16 +41,16 @@ export function KpiGrid({ kpi, loading }: { kpi: KpiSummary; loading: boolean })
           label="Закрыто"
           value={formatMoneyCompact(kpi.closedSum)}
           valueTitle={formatMoney(kpi.closedSum)}
-          hint={`${formatPercent(kpi.closureShare)} от оплат (КС2 + УПД)`}
+          hint={`${formatPercent(kpi.closureShare)} от оплат`}
           icon={PieChart}
           tone={kpi.closureShare >= 100 ? 'success' : 'accent'}
           loading={loading}
         />
         <StatCard
-          label="Остаток к закрытию"
+          label="Дебиторка"
           value={formatMoneyCompact(kpi.remainder)}
           valueTitle={formatMoney(kpi.remainder)}
-          hint="оплачено − (КС2 + УПД)"
+          hint="оплачено − закрыто"
           icon={CircleDollarSign}
           tone={kpi.remainder < 0 ? 'danger' : 'warning'}
           loading={loading}

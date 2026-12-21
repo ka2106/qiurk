@@ -507,7 +507,7 @@ export function ClosingsPage() {
   if (contractsState === 'loading') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Реестр" title="Закрытия" />
+        <PageHeader title="Закрытия" />
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, index) => (
             <div
@@ -533,7 +533,7 @@ export function ClosingsPage() {
   if (contractsState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Реестр" title="Закрытия" />
+        <PageHeader title="Закрытия" />
         <ErrorNotice
           title="Данные недоступны"
           description={error ?? undefined}
@@ -550,7 +550,7 @@ export function ClosingsPage() {
   if (effectiveState === 'error') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Реестр" title="Закрытия" />
+        <PageHeader title="Закрытия" />
         <ErrorNotice
           title="Закрывающие документы недоступны"
           description={effectiveError ?? undefined}
@@ -629,7 +629,6 @@ export function ClosingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Реестр"
         title="Закрытия"
         actions={
           <>
@@ -824,8 +823,10 @@ export function ClosingsPage() {
                       <span className="font-medium">{entry.status}</span>
                       <span
                         className={cn(
-                          'text-[11px] font-semibold tabular-nums',
-                          active ? 'text-accent' : 'text-muted',
+                          'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold leading-none tabular-nums',
+                          active
+                            ? 'bg-surface/80 text-accent'
+                            : 'bg-surface-2/80 text-muted',
                         )}
                       >
                         {formatNumber(entry.count)}

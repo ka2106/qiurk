@@ -3,6 +3,7 @@ import * as Checkbox from '@radix-ui/react-checkbox';
 import * as Popover from '@radix-ui/react-popover';
 import { Check, ChevronDown, Search, X, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import { formatNumber } from '../../lib/format';
 import { controlClass } from './Controls';
 import {
   tileContentClass,
@@ -105,8 +106,8 @@ export function MultiSelect({
                 <span className={tileLabelRowClass}>
                   <span className={cn(tileLabelClass, 'min-w-0 flex-1')}>{tile.label}</span>
                   {selected.length > 0 ? (
-                    <span className="rounded-full bg-accent px-1.5 text-[9px] font-semibold leading-4 text-on-accent">
-                      {selected.length}
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-none tabular-nums text-on-accent shadow-sm">
+                      {formatNumber(selected.length)}
                     </span>
                   ) : null}
                 </span>
@@ -115,7 +116,7 @@ export function MultiSelect({
                   {selected.length > 0
                     ? selected.length === 1
                       ? selected[0]
-                      : `выбрано: ${selected.length}`
+                      : `выбрано: ${formatNumber(selected.length)}`
                     : tile.hint ?? '\u00A0'}
                 </span>
               </span>
@@ -141,8 +142,8 @@ export function MultiSelect({
               <span className="flex min-w-0 items-center gap-2">
                 <span className="truncate">{label}</span>
                 {selected.length > 1 ? (
-                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold tabular-nums text-accent">
-                    {selected.length}
+                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold leading-none tabular-nums text-accent">
+                    {formatNumber(selected.length)}
                   </span>
                 ) : null}
               </span>
@@ -235,8 +236,17 @@ export function MultiSelect({
           </div>
 
           <div className="mt-1.5 flex items-center justify-between border-t border-line px-1.5 pt-2">
-            <span className="text-[11px] text-muted">
-              {selected.length > 0 ? `Выбрано: ${selected.length}` : 'Ничего не выбрано'}
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+              {selected.length > 0 ? (
+                <>
+                  Выбрано:
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold leading-none tabular-nums text-accent">
+                    {formatNumber(selected.length)}
+                  </span>
+                </>
+              ) : (
+                'Ничего не выбрано'
+              )}
             </span>
             {selected.length > 0 ? (
               <button
