@@ -32,7 +32,7 @@
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.32",
     "exceljs": "^4.4.0",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.94.0",
     "pdfmake": "^0.3.16",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.3",
