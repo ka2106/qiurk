@@ -27,6 +27,8 @@ import {
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useQiurkData } from '../hooks/useQiurkData';
 import { cn } from '../lib/cn';
+import { excludeCisObjects } from '../lib/cis';
+import { excludeCisFromSnapshotDataset } from '../lib/snapshotCis';
 import {
   formatMoney,
   formatMoneyCompact,
@@ -73,8 +75,16 @@ import { ExportActions } from '../components/ui/ExportActions';
 import type { Ks2StatusChange } from '../lib/snapshotCompare';
 import { resolvePresetSnapshotDate } from '../lib/snapshotPresets';
 import { buildSnapshotTrendPoint, type SnapshotTrendPoint } from '../lib/snapshotTrend';
+import type { DogovorRow, QiurkSummary } from '../types/qiurk';
 
 const MAX_ITEMS = 150;
+
+interface TrendSource {
+  date: string;
+  label: string;
+  contracts: DogovorRow[];
+  summary: QiurkSummary;
+}
 
 function signedCount(value: number): string {
   const sign = value > 0 ? '+' : value < 0 ? '−' : '';
@@ -352,7 +362,7 @@ function buildDiffExportSheet(name: string, diff: DatasetDiff): ExportSheet {
 
 export function AnalyticsPage() {
   usePageTitle('Аналитика');
-  const { snapshots } = useQiurkData();
+  const { snapshots, excludeCis } = useQiurkData();
   const navigate = useNavigate();
   const dates = useMemo(() => snapshots.map((item) => item.date), [snapshots]);
   const latestDate = dates[dates.length - 1] ?? '';
@@ -364,12 +374,12 @@ export function AnalyticsPage() {
   };
   const [compareEnabled, setCompareEnabled] = useState(true);
   const [compareDate, setCompareDate] = useState('');
-  const [baseData, setBaseData] = useState<SnapshotDataset | null>(null);
-  const [compareData, setCompareData] = useState<SnapshotDataset | null>(null);
+  const [baseDataRaw, setBaseDataRaw] = useState<SnapshotDataset | null>(null);
+  const [compareDataRaw, setCompareDataRaw] = useState<SnapshotDataset | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [loadToken, setLoadToken] = useState(0);
-  const [trendPoints, setTrendPoints] = useState<SnapshotTrendPoint[]>([]);
+  const [trendSources, setTrendSources] = useState<TrendSource[]>([]);
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendError, setTrendError] = useState<string | null>(null);
   const [trendRetryToken, setTrendRetryToken] = useState(0);
@@ -397,16 +407,16 @@ export function AnalyticsPage() {
     async function load() {
       setState('loading');
       setError(null);
-      setBaseData(null);
-      setCompareData(null);
+      setBaseDataRaw(null);
+      setCompareDataRaw(null);
       try {
         const compare = await fetchSnapshotDataset(latestDate, controller.signal);
         const base = effectiveCompareDate
           ? await fetchSnapshotDataset(effectiveCompareDate, controller.signal)
           : null;
         if (controller.signal.aborted) return;
-        setBaseData(base);
-        setCompareData(compare);
+        setBaseDataRaw(base);
+        setCompareDataRaw(compare);
         setState('ready');
       } catch (loadError) {
         if (controller.signal.aborted) return;
@@ -426,7 +436,7 @@ export function AnalyticsPage() {
       setTrendError(null);
       try {
         if (dates.length === 0) {
-          if (active) setTrendPoints([]);
+          if (active) setTrendSources([]);
           return;
         }
         const lastDate = dates[dates.length - 1] ?? '';
@@ -437,14 +447,16 @@ export function AnalyticsPage() {
               fetchSummary(controller.signal, date),
             ]);
             return {
-              ...buildSnapshotTrendPoint(date, contracts, summary),
+              date,
               label: formatSnapshotDate(date, lastDate),
+              contracts,
+              summary,
             };
           }),
         );
         if (!active) return;
         points.sort((a, b) => a.date.localeCompare(b.date));
-        setTrendPoints(points);
+        setTrendSources(points);
       } catch (loadError) {
         if (!active) return;
         setTrendError(loadError instanceof Error ? loadError.message : String(loadError));
@@ -458,6 +470,30 @@ export function AnalyticsPage() {
       controller.abort();
     };
   }, [dates, trendRetryToken]);
+
+  const baseData = useMemo(
+    () => (baseDataRaw && excludeCis ? excludeCisFromSnapshotDataset(baseDataRaw) : baseDataRaw),
+    [baseDataRaw, excludeCis],
+  );
+  const compareData = useMemo(
+    () =>
+      compareDataRaw && excludeCis
+        ? excludeCisFromSnapshotDataset(compareDataRaw)
+        : compareDataRaw,
+    [compareDataRaw, excludeCis],
+  );
+  const trendPoints = useMemo<SnapshotTrendPoint[]>(
+    () =>
+      trendSources.map((source) => ({
+        ...buildSnapshotTrendPoint(
+          source.date,
+          excludeCis ? excludeCisObjects(source.contracts) : source.contracts,
+          source.summary,
+        ),
+        label: source.label,
+      })),
+    [trendSources, excludeCis],
+  );
 
   const comparison = useMemo(() => {
     if (!compareData) return null;
@@ -977,7 +1013,9 @@ export function AnalyticsPage() {
           ? [`Переход КС2: ${activeTransition.from} → ${activeTransition.to}`]
           : []),
       ],
-      note: 'Экспорт текущего состояния раздела аналитики.',
+      note: excludeCis
+        ? 'Города CIS исключены из выгрузки. Экспорт текущего состояния раздела аналитики.'
+        : 'Экспорт текущего состояния раздела аналитики.',
     };
   }
 

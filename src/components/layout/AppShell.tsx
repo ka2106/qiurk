@@ -5,17 +5,15 @@ import {
   ChartNoAxesCombined,
   FileCheck2,
   FileText,
-  Globe,
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { cn } from '../../lib/cn';
-import { CIS_OBJECTS_LABEL } from '../../lib/cis';
 import { formatDate, formatNumber, formatSnapshotDate } from '../../lib/format';
 import { useQiurkData } from '../../hooks/useQiurkData';
 import { DatePicker } from '../ui/DatePicker';
 import { Skeleton } from '../ui/Feedback';
-import { Tooltip } from '../ui/Tooltip';
+import { CisToggle } from './CisToggle';
 import { LogoMark } from './LogoMark';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -86,33 +84,6 @@ function DataStamp({ className }: { className?: string }) {
         `Данные на ${formatDate(meta?.today)}`
       )}
     </span>
-  );
-}
-
-function CisToggle() {
-  const { excludeCis, toggleExcludeCis } = useQiurkData();
-  const label = excludeCis
-    ? `СНГ скрыт: из выборок исключены ${CIS_OBJECTS_LABEL}`
-    : `Исключить из выборок ${CIS_OBJECTS_LABEL}`;
-
-  return (
-    <Tooltip content={label}>
-      <button
-        type="button"
-        aria-pressed={excludeCis}
-        onClick={toggleExcludeCis}
-        aria-label={label}
-        className={cn(
-          'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors',
-          excludeCis
-            ? 'border-accent bg-accent-soft text-accent'
-            : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
-        )}
-      >
-        <Globe size={14} />
-        СНГ
-      </button>
-    </Tooltip>
   );
 }
 
