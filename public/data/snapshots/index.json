@@ -61,6 +61,16 @@
         "upd.json": 9463,
         "oplaty.json": 23827
       }
+    },
+    {
+      "date": "2026-12-24",
+      "exportedAt": "2026-12-23T21:42:52.187Z",
+      "counts": {
+        "dogovory.json": 13229,
+        "ks2.json": 7700,
+        "upd.json": 9483,
+        "oplaty.json": 23852
+      }
     }
   ]
 }
