@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: daily-snapshot
@@ -39,9 +40,11 @@ jobs:
           node scripts/snapshot-data.mjs
 
       - name: Commit and push snapshot
+        id: commit
         run: |
           if [ -z "$(git status --porcelain -- public/data)" ]; then
             echo "Нет изменений в данных"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -49,3 +52,12 @@ jobs:
           git add public/data
           git commit -m "data: ежедневный снимок $(date -u +%Y-%m-%d)"
           git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # Push от GITHUB_TOKEN не запускает deploy.yml (защита GitHub от рекурсии),
+      # поэтому запускаем деплой на main явно через workflow_dispatch.
+      - name: Trigger Pages deploy
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy.yml --ref main
